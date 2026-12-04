@@ -829,14 +829,16 @@ def ocr_finalize(*pargs, **kwargs):
                         return ReturnValue(ok=False, error_message=error_message, error_type=DAError)
                     user_dict['__PDF_OCR_OBJECT'] = target
                     try:
-                        assert illegal_variable_name(target.instanceName) is not True
+                        if not isinstance(target.instanceName, str) or illegal_variable_name(target.instanceName):
+                            raise DAError("ocr_finalize: illegal instanceName")
                         for attribute in ('number', 'file_info', 'filename', 'has_specific_filename', 'ok', 'extension', 'mimetype', 'page_task', 'screen_task'):
                             if hasattr(target, attribute):
                                 exec(target.instanceName + '.' + attribute + ' = __PDF_OCR_OBJECT.' + attribute, user_dict)
                             else:
                                 exec(target.instanceName + '.delattr(' + repr(attribute) + ')', user_dict)
                         if dafilelist:
-                            assert illegal_variable_name(dafilelist.instanceName) is not True
+                            if not isinstance(dafilelist.instanceName, str) or illegal_variable_name(dafilelist.instanceName):
+                                raise DAError("ocr_finalize: illegal instanceName")
                             exec(dafilelist.instanceName + '.elements = [' + dafilelist.instanceName + '.elements[0]]', user_dict)
                     except BaseException as the_err:
                         release_lock(session_code, yaml_filename)

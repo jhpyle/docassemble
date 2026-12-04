@@ -8726,7 +8726,7 @@ class Interview:
                                 exec(import_core, user_dict)
                                 thename = from_safeid(question.fields[0].saveas)
                                 for field in question.fields:
-                                    command = thename + ' = objects_from_file("' + str(field.extras['file_name'].text(user_dict).strip()) + '", name=' + repr(from_safeid(field.saveas)) + ', use_objects=' + repr(use_objects) + ', package=' + repr(question.package) + ')'
+                                    command = thename + ' = objects_from_file(' + repr(str(field.extras['file_name'].text(user_dict).strip())) + ', name=' + repr(from_safeid(field.saveas)) + ', use_objects=' + repr(use_objects) + ', package=' + repr(question.package) + ')'
                                     # logmessage("Running " + command)
                                     exec(command, user_dict)
                                 question.mark_as_answered(user_dict)
@@ -9080,6 +9080,8 @@ class Interview:
             seeking.append({'variable': missing_variable, 'time': time.time()})
         if recursion_depth > self.recursion_limit:
             raise DASourceError("There appears to be an infinite loop.  Variables in stack are " + ", ".join(sorted(variable_stack)) + ".")
+        if not isinstance(missing_variable, str) or illegal_variable_name(missing_variable):
+            raise DAError("askfor: illegal variable name " + repr(missing_variable))
         # logmessage("askfor: I don't have " + str(missing_variable) + " for language " + str(language))
         # logmessage("I don't have " + str(missing_variable) + " for language " + str(language))
         orig_missing_variable = missing_variable
@@ -9281,7 +9283,7 @@ class Interview:
                                 was_defined = True
                             except:
                                 pass
-                            command = variable + ' = objects_from_file("' + str(the_file_name) + '", name=' + repr(variable) + ', use_objects=' + repr(use_objects) + ', package=' + repr(question.package) + ')'
+                            command = variable + ' = objects_from_file(' + repr(str(the_file_name)) + ', name=' + repr(variable) + ', use_objects=' + repr(use_objects) + ', package=' + repr(question.package) + ')'
                             exec(command, user_dict)
                             if missing_var in variable_stack:
                                 variable_stack.remove(missing_var)

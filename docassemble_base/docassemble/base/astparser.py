@@ -247,6 +247,16 @@ class DetectIllegal(ast.NodeVisitor):
     def __init__(self):
         self.illegal = False
 
+    def visit_Name(self, node):
+        if node.id.startswith('__'):
+            self.illegal = True
+        ast.NodeVisitor.generic_visit(self, node)
+
+    def visit_Attribute(self, node):
+        if node.attr.startswith('__'):
+            self.illegal = True
+        ast.NodeVisitor.generic_visit(self, node)
+
     def visit_FunctionDef(self, node):
         self.illegal = True
         ast.NodeVisitor.generic_visit(self, node)
@@ -472,6 +482,16 @@ class DetectIllegalQuery(ast.NodeVisitor):
 
     def __init__(self):
         self.illegal = False
+
+    def visit_Name(self, node):
+        if node.id.startswith('__'):
+            self.illegal = True
+        ast.NodeVisitor.generic_visit(self, node)
+
+    def visit_Attribute(self, node):
+        if node.attr.startswith('__'):
+            self.illegal = True
+        ast.NodeVisitor.generic_visit(self, node)
 
     def visit_FunctionDef(self, node):
         self.illegal = True

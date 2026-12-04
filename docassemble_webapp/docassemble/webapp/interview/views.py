@@ -1138,10 +1138,13 @@ def index(action_argument=None, refer=None):
                 except:
                     pass
                 error_messages.append(("error", "Error: " + err_mess.__class__.__name__ + ": " + str(err_mess)))
+    next_action_to_set = None
     if '_next_action_to_set' in post_data:
-        next_action_to_set = json.loads(myb64unquote(post_data['_next_action_to_set']))
-    else:
-        next_action_to_set = None
+        next_action_to_set = tidy_action(json64unquote(post_data['_next_action_to_set']))
+        if 'action' in next_action_to_set and not illegal_variable_name(next_action_to_set['action']):
+            next_action_to_set = {'action': next_action_to_set['action'], 'arguments': next_action_to_set.get('arguments', {})}
+        else:
+            next_action_to_set = None
     if '_question_name' in post_data and post_data['_question_name'] in interview.questions_by_name:
         if already_assembled:
             the_question = interview_status.question
@@ -1776,15 +1779,20 @@ def index(action_argument=None, refer=None):
                     continue
                 try:
                     the_table_list = eval(table_name, user_dict)
-                    assert isinstance(the_table_list, DAList)
+                    if not isinstance(the_table_list, DAList):
+                        raise DAError("not a DAList")
                 except:
                     error_messages.append(("error", "Error: Invalid table: " + str(table_name)))
+                    continue
+                if not isinstance(changes, list):
+                    error_messages.append(("error", "Error: Invalid table reorder: " + str(table_name)))
                     continue
                 for item in changes:
                     if not (isinstance(item, list) and len(item) == 2 and isinstance(item[0], int) and isinstance(item[1], int)):
                         error_messages.append(("error", "Error: Invalid row number in table reorder: " + str(table_name) + " " + str(item)))
                         break
-                exec(table_name + '._reorder(' + ', '.join([repr(item) for item in changes]) + ')', user_dict)
+                else:
+                    exec(table_name + '._reorder(' + ', '.join([repr(item) for item in changes]) + ')', user_dict)
         inline_files_processed = []
         if '_files_inline' in post_data:
             file_dict = json.loads(myb64unquote(post_data['_files_inline']))
