@@ -1,8 +1,21 @@
+import ast
 import re
-
+import docassemble.base.astparser
 
 valid_variable_match = re.compile(r'^[^\d][A-Za-z0-9\_]*$')
 match_brackets_or_dot = re.compile(r'(\[.+?\]|\.[a-zA-Z_][a-zA-Z0-9_]*)')
+
+def illegal_variable_name(var):
+    if re.search(r'[\n\r]', var):
+        return True
+    try:
+        t = ast.parse(var)
+    except:
+        return True
+    detector = docassemble.base.astparser.DetectIllegal()
+    detector.visit(t)
+    return detector.illegal
+
 
 class DAIndexError(IndexError):
     pass
@@ -87,6 +100,8 @@ def intrinsic_name_of(var_name, the_user_dict):
     i = n
     while i > 0:
         try:
+            if illegal_variable_name(var_name):
+                raise DAError("Illegal variable name")
             item = eval(var_name, the_user_dict)
             if isinstance(item, DAObject) and item.has_nonrandom_instance_name:
                 var_name = item.instanceName
