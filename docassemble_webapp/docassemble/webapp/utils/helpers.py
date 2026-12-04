@@ -3303,8 +3303,12 @@ def tidy_action(action):
     if not isinstance(action, dict):
         return result
     if 'action' in action:
+        if not isinstance(action['action'], str):
+            return result
         result['action'] = action['action']
     if 'arguments' in action:
+        if not isinstance(action['arguments'], dict):
+            return {}
         result['arguments'] = action['arguments']
     return result
 

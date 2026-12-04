@@ -2,6 +2,12 @@
 
 ## [1.10.17] - 2026-12-04
 
+### Fixed
+
+- Closed security holes that AI discovered.
+- Allow VoiceRSS to be left unconfigured.
+- Corrected for empty annotations in PDFs.
+- Prevent unnecessary restarts during logrotate.
 
 ## [1.10.16] - 2026-11-24
 

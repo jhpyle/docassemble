@@ -3588,7 +3588,7 @@ def process_action():
                 # else:
                 event_info = this_thread.internal['event_stack'][this_thread.current_info['user']['session_uid']][0]
                 # logmessage("process_action: adding " + event_info['action'] + " to current_info")
-                this_thread.current_info.update(event_info)
+                this_thread.current_info.update({key: val for key, val in event_info.items() if key in ('action', 'arguments')})
                 the_context = event_info.get('context', {})
                 if len(the_context) > 0:
                     the_user_dict = get_current_user_dict()
@@ -5798,6 +5798,8 @@ def intrinsic_name_of(var_name, the_user_dict=None):
     i = n
     while i > 0:
         try:
+            if illegal_variable_name(var_name):
+                raise DAError("Illegal variable name")
             item = eval(var_name, the_user_dict)
             if isinstance(item, DAObject) and item.has_nonrandom_instance_name:
                 var_name = item.instanceName

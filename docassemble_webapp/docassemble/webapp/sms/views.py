@@ -340,7 +340,7 @@ def do_sms(form, base_url, url_root, config='default', save=True):
                 (file_number, extension, mimetype) = save_numbered_file(filename, temp_image_file.name, yaml_file_name=sess_info['yaml_filename'], uid=sess_info['uid'])
                 saveas_tr = sub_indices(saveas, user_dict)
                 if inp_lower == word('x'):
-                    the_string = saveas + " = docassemble.base.util.DAFile('" + saveas_tr + "', filename='" + str(filename) + "', number=" + str(file_number) + ", mimetype='" + str(mimetype) + "', extension='" + str(extension) + "')"
+                    the_string = saveas + " = docassemble.base.util.DAFile(" + repr(saveas_tr) + ", filename=" + repr(str(filename)) + ", number=" + str(int(file_number)) + ", mimetype=" + repr(str(mimetype)) + ", extension=" + repr(str(extension)) + ")"
                     try:
                         exec('import docassemble.base.util', user_dict)
                         exec(the_string, user_dict)
