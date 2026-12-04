@@ -3,14 +3,20 @@ layout: docs
 title: Change Log
 short_title: Change Log
 ---
-## [1.10.17](https://github.com/jhpyle/docassemble/releases/tag/v1.10.17) - 2026-12-04
+## [1.10.18](https://github.com/jhpyle/docassemble/releases/tag/v1.10.18) - 2026-12-04
 
 
 ### Fixed
 
+- Closed security holes that AI discovered.
 - Allow VoiceRSS to be left unconfigured.
 - Corrected for empty annotations in PDFs.
 - Prevent unnecessary restarts during logrotate.
+
+## [1.10.17](https://github.com/jhpyle/docassemble/releases/tag/v1.10.17) - 2026-11-24
+
+Disregard this version; it did not have all the changes that were
+intended to be included.
 
 ## [1.10.16](https://github.com/jhpyle/docassemble/releases/tag/v1.10.16) - 2026-11-24
 
