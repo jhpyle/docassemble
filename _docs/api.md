@@ -1807,7 +1807,7 @@ Data:
    names and the values are the values those variables should have.
    (If your request has the `application/json` content type, you do
    not need to convert the object to [JSON].)
- - `raw` (optional): if set to `0`, then no attempt will be made to
+ - `raw` (optional): if set to `1`, then no attempt will be made to
    identify and convert dates and `DAObject`s that appear in the
    `variables` (see note below). By default, the endpoint identifies
    dates and `DAObject`s in the JSON and converts them.

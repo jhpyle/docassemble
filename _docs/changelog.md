@@ -3,6 +3,15 @@ layout: docs
 title: Change Log
 short_title: Change Log
 ---
+## [1.10.19](https://github.com/jhpyle/docassemble/releases/tag/v1.10.19) - 2026-12-06
+
+
+### Fixed
+
+- Fixed a security issue where a phishing URL in the `next` parameter
+  of a URL could avoid being blocked by strategically inserting a
+  backslash.
+
 ## [1.10.18](https://github.com/jhpyle/docassemble/releases/tag/v1.10.18) - 2026-12-04
 
 
