@@ -3,6 +3,14 @@ layout: docs
 title: Change Log
 short_title: Change Log
 ---
+## [1.10.20](https://github.com/jhpyle/docassemble/releases/tag/v1.10.20) - 2026-12-07
+
+
+### Fixed
+
+- Bug that prevented two-factor authentication with the authenticator
+  app.
+
 ## [1.10.19](https://github.com/jhpyle/docassemble/releases/tag/v1.10.19) - 2026-12-06
 
 
