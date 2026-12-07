@@ -192,7 +192,7 @@ dependencies = [
   "PyJWT==2.15.1",
   "PyLaTeX==1.4.2",
   "pyOpenSSL==26.4.0",
-  "PyOTP==2.12.1",
+  "PyOTP==2.12.4",
   "pyparsing==3.3.3",
   "pypng==0.20220715.0",
   "pyproject_hooks==1.3.3",

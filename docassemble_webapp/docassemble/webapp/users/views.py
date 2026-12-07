@@ -1168,7 +1168,7 @@ def mfa_setup():
         the_name = user.email
     else:
         the_name = re.sub(r'.*\$', '', user.social_id)
-    the_url = pyotp.totp.TOTP(otp_secret).provisioning_uri(the_name, issuer_name=current_app.config['APP_NAME'])
+    the_url = pyotp.totp.TOTP(otp_secret).provisioning_uri(name=the_name, issuer_name=current_app.config['APP_NAME'])
     im = qrcode.make(the_url, image_factory=qrcode.image.svg.SvgPathImage)
     output = BytesIO()
     im.save(output)

@@ -1,5 +1,12 @@
 # Change Log
 
+## [1.10.20] - 2026-12-07
+
+### Fixed
+
+- Bug that prevented two-factor authentication with the authenticator
+  app.
+
 ## [1.10.19] - 2026-12-06
 
 ### Fixed
