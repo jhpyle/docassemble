@@ -573,7 +573,7 @@ def make_safe_url(url):
         safe_url += '#' + parts.fragment
     if len(safe_url) > 0 and safe_url[0] not in ('?', '#', '/'):
         safe_url = '/' + safe_url
-    safe_url = re.sub(r'^//+', '/', safe_url)
+    safe_url = re.sub(r'^[/\\]+', '/', safe_url)
     return safe_url
 
 
