@@ -17,6 +17,7 @@ import random
 import re
 import shutil
 import stat
+import string
 import subprocess
 # import sys
 import tempfile
@@ -528,6 +529,7 @@ __all__ = [
     'DAEmailRecipient',
     'DAEmailRecipientList',
     'DATemplate',
+    'DATableText',
     'DAEmpty',
     'DALink',
     'last_access_time',
@@ -8198,7 +8200,20 @@ class DATemplate(DAObject):
         return str(self.content)
 
 
+class DATableText(str):
+    """Plain text in a table column, for example ``DATableText(row_item.name)``.
+
+    Markdown tables display the characters literally. Table data and
+    spreadsheet exports retain the original string.
+    """
+
+
+_table_text_entities = {ord(char): f'&#{ord(char)};' for char in string.punctuation + '\r\n'}
+
+
 def table_safe(text):
+    if isinstance(text, DATableText):
+        return text.translate(_table_text_entities)
     text = str(text)
     text = re.sub(r'[\n\r\|]', ' ', text)
     if re.match(r'[\-:]+', text):
@@ -8207,7 +8222,7 @@ def table_safe(text):
 
 
 def export_safe(text):
-    if isinstance(text, DAObject):
+    if isinstance(text, (DAObject, DATableText)):
         text = str(text)
     if isinstance(text, DAEmpty):
         text = None
@@ -8498,7 +8513,10 @@ class DALazyTableTemplate(DALazyTemplate):
 
     def export_safe_eval(self, x, user_dict_copy):
         try:
-            return table_safe(eval(x, user_dict_copy))
+            value = eval(x, user_dict_copy)
+            if isinstance(value, DATableText):
+                return str(value)
+            return table_safe(value)
         except:
             return table_safe(word(self.table_info.not_available_label))
 
