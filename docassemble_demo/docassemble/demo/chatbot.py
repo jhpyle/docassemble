@@ -14,7 +14,7 @@ class Conversation(DAObject):
     def ask(self, prompt):
         self.conversation.append({"role": "user", "content": prompt})
         completion = openai.chat.completions.create(
-            model="gpt-5",
+            model="gpt-6-luna",
             messages=self.conversation
         )
         response = completion.choices[0].message.content
