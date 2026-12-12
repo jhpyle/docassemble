@@ -18,9 +18,22 @@ TABLE_NAME = dbtableprefix + 'userdict'
 
 
 def upgrade():
-    existing = [index['name'] for index in sa.inspect(op.get_bind()).get_indexes(TABLE_NAME)]
+    bind = op.get_bind()
+    existing = [index['name'] for index in sa.inspect(bind).get_indexes(TABLE_NAME)]
     if INDEX_NAME in existing:
-        return
+        if bind.dialect.name != 'postgresql':
+            return
+        # A failed CREATE INDEX CONCURRENTLY leaves an invalid index behind;
+        # keep the index only if it is valid, otherwise drop it and rebuild.
+        is_valid = bind.execute(sa.text(
+            "SELECT i.indisvalid FROM pg_index i "
+            "JOIN pg_class c ON c.oid = i.indexrelid "
+            "WHERE c.oid = to_regclass(:name)"
+        ), {'name': INDEX_NAME}).scalar()
+        if is_valid:
+            return
+        with op.get_context().autocommit_block():
+            op.drop_index(INDEX_NAME, table_name=TABLE_NAME, postgresql_concurrently=True)
     # userdict can be very large, so build the index without locking the table
     with op.get_context().autocommit_block():
         op.create_index(INDEX_NAME, TABLE_NAME, ['modtime', 'indexno'], postgresql_concurrently=True)
