@@ -6749,7 +6749,9 @@ class DAFile(DAObject):
         if not all_pdf:
             docs = [pdf_concatenate(docs).path()]
         filename = kwargs.get('filename', None)
-        prefix = kwargs.get('prefix') or 'TEST'
+        prefix = kwargs.get('prefix')
+        if prefix is None:
+            prefix = 'TEST'
         digits = kwargs.get('digits') or 5
         start = kwargs.get('start') or 1
         area = kwargs.get('area') or None
