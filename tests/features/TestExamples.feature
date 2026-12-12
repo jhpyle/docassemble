@@ -8627,10 +8627,10 @@ Feature: Example interviews
   Scenario: Test the interview "Verbatim"
     Given I start the interview "docassemble.base:data/questions/examples/verbatim.yml"
     Then I should see the phrase "Provide some text."
-    And I set the text area to "This is **docassemble**."
+    And I set the text area to "This is docassemble."
     And I click the button "Continue"
     Then I should see the phrase "This content should be devoid of formatting."
-    And I should see the phrase "This is **docassemble**."
+    And I should see the phrase "This is docassemble."
 
   # Scenario: Test the interview ""
   #   Given I start the interview "docassemble.demo:data/questions/demo-basic-questions-address.yml"

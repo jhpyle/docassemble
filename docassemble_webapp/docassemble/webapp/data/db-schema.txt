@@ -127,6 +127,7 @@ shortener|key|character varying|255|
 uploadsuserauth|temp_user_id|integer||
 user_auth|user_id|integer||
 user|country|character varying|3|
+install|gitcommit|character varying|255|
 chatlog|id|integer||nextval('chatlog_id_seq'::regclass)
 package|upload|integer||
 package_auth|user_id|integer||
@@ -153,6 +154,7 @@ package|type|text||
 user_invite|invited_by_user_id|integer||
 supervisors|url|text||
 jsonstorage|modtime|timestamp without time zone||now()
+package|gitcommit|character varying|255|
 user_roles|id|integer||nextval('user_roles_id_seq'::regclass)
 emailattachment|content_type|text||
 uploadsroleauth|uploads_indexno|integer||
@@ -163,8 +165,8 @@ package|limitation|text||
 attachments|filename|text||
 uploads|persistent|boolean||false
 emailattachment|id|integer||nextval('emailattachment_id_seq'::regclass)
-speaklist|dialect|character varying|10|
 userdictkeys|key|character varying|250|
+speaklist|dialect|character varying|10|
 shortener|temp_user_id|integer||
 package|version|integer||1
 user_invite|id|integer||nextval('user_invite_id_seq'::regclass)
