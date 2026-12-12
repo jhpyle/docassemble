@@ -403,7 +403,7 @@ from .pdftk import (
     overlay_pdf_multi,
     read_fields,
 )
-from .thread_context import this_thread
+from .thread_context import this_thread, evaluation_context
 
 capitalize_func = capitalize
 NoneType = type(None)
@@ -8497,10 +8497,12 @@ class DALazyTableTemplate(DALazyTemplate):
         return pandas.DataFrame.from_records(contents, columns=header_output)
 
     def export_safe_eval(self, x, user_dict_copy):
-        try:
-            return table_safe(eval(x, user_dict_copy))
-        except:
-            return table_safe(word(self.table_info.not_available_label))
+
+        with evaluation_context('export'):
+            try:
+                return table_safe(eval(x, user_dict_copy))
+            except:
+                return table_safe(word(self.table_info.not_available_label))
 
     def header_and_contents(self):
         if not hasattr(self, 'table_info'):

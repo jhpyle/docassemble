@@ -1,6 +1,7 @@
 # ruff: noqa: F401
 # pylint: disable=unused-import
 # mypy: disable-error-code="var-annotated"
+import html
 import re
 import sys
 import types
@@ -5723,10 +5724,12 @@ def verbatim(text):
         str: The text with formatting characters escaped appropriately for
             the current output context (Markdown, HTML, DOCX, or LaTeX).
     """
+    if not isinstance(text, str):
+        text = str(text)
     if this_thread.evaluation_context in ('pandoc tex', 'pandoc pdf'):
         return '\\textrm{' + str(escape_latex(re.sub(r'\r?\n(\r?\n)+', '\n', str(text).strip()))) + '}'
     if this_thread.evaluation_context is None:
-        text = '<span>' + re.sub(r'>', '&gt;', re.sub(r'<', '&lt;', re.sub(r'&(?!#?[0-9A-Za-z]+;)', '&amp;', str(text).strip()))) + '</span>'
+        text = '<span>' + html.escape(text) + '</span>'
         text = re.sub(r'\*', r'&#42;', text)
         text = re.sub(r'\_', r'&#95;', text)
         text = re.sub(r'(?<!&)\#', r'&#35;', text)
@@ -5736,7 +5739,7 @@ def verbatim(text):
         text = re.sub(r'([0-9])\.', r'\1&#46;', text)
         return re.sub(r'\r?\n(\r?\n)+', '<br>', text)
     if this_thread.evaluation_context == 'docx':
-        return re.sub(r'>', '&gt;', re.sub(r'<', '&lt;', re.sub(r'&(?!#?[0-9A-Za-z]+;)', '&amp;', str(text))))
+        return html.escape(text)
     return text
 
 

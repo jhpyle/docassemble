@@ -180,6 +180,38 @@ from .helpers import (
 from .user_dict import fetch_user_dict, fetch_previous_user_dict
 from .config import main_page_parts, INDEX_PATH, HTML_INDEX_PATH
 
+_md_inline_chars = re.compile(r'[`*\[\]{}]')
+_md_runs = re.compile(r'_{2,}|~{2,}')
+_md_emphasis_underscore = re.compile(r'(?<![^\W_])_|_(?![^\W_])')
+_md_html_open = re.compile(r'<(?=[A-Za-z/!?])')
+_md_line_start = re.compile(r'^(?:[ \t]|[#>|])+', flags=re.MULTILINE)
+_md_rule_line = re.compile(r'^[-=:|+ \t]+$', flags=re.MULTILINE)
+
+
+def sanitize_markdown(text):
+    """Remove anything from user input that Markdown could interpret,
+    including incomplete constructs, so that the text can be safely
+    inserted into content that will later be converted from Markdown.
+
+    Underscores between letters/digits (e.g., in e-mail addresses or
+    identifiers like ``single_parent``) are preserved because they are
+    not treated as emphasis.
+
+    """
+    if not isinstance(text, str):
+        return text
+    while True:
+        orig = text
+        text = _md_inline_chars.sub('', text)
+        text = _md_runs.sub('', text)
+        text = _md_emphasis_underscore.sub('', text)
+        text = _md_html_open.sub('', text)
+        text = _md_line_start.sub('', text)
+        text = _md_rule_line.sub('', text)
+        if text == orig:
+            return text
+
+
 @interview_bp.route("/checkout", methods=['POST'])
 def checkout():
     try:
@@ -1487,7 +1519,7 @@ def index(action_argument=None, refer=None):
                         data = '__DANEWOBJECT'
                     else:
                         data = repr(test_data)
-            elif known_datatypes[real_key] == 'raw':
+            elif known_datatypes[real_key] in ('raw', 'password'):
                 if raw_data == "None" and (set_to_empty is not None or (orig_key in no_input_values and no_input_values[orig_key] == 'None')):
                     test_data = None
                     data = "None"
@@ -1498,6 +1530,7 @@ def index(action_argument=None, refer=None):
                 if isinstance(raw_data, str):
                     raw_data = BeautifulSoup(raw_data, "html.parser").get_text('\n')
                     raw_data = re.sub(r'\\', '', raw_data)
+                    raw_data = sanitize_markdown(raw_data)
                 if raw_data == "None" and (set_to_empty is not None or (orig_key in no_input_values and no_input_values[orig_key] == 'None')):
                     test_data = None
                     data = "None"
@@ -1632,7 +1665,7 @@ def index(action_argument=None, refer=None):
                         data = '__DANEWOBJECT'
                     else:
                         data = repr(test_data)
-            elif known_datatypes[orig_key] == 'raw':
+            elif known_datatypes[orig_key] in ('raw', 'password'):
                 if raw_data == "None" and (set_to_empty is not None or (orig_key in no_input_values and no_input_values[orig_key] == 'None')):
                     test_data = None
                     data = "None"
@@ -1643,6 +1676,7 @@ def index(action_argument=None, refer=None):
                 if isinstance(raw_data, str):
                     raw_data = BeautifulSoup(raw_data.strip(), "html.parser").get_text('\n')
                     raw_data = re.sub(r'\\', '', raw_data)
+                    raw_data = sanitize_markdown(raw_data)
                 if raw_data == "None" and (set_to_empty is not None or (orig_key in no_input_values and no_input_values[orig_key] == 'None')):
                     test_data = None
                     data = "None"

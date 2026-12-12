@@ -154,4 +154,15 @@ def get_globals() -> SimpleNamespace:
     return _current_globals.get(None)
 
 
+@contextmanager
+def evaluation_context(new_context: Any):
+    globals_obj = _current_globals.get()
+    old_context = globals_obj.evaluation_context
+    globals_obj.evaluation_context = new_context
+    try:
+        yield new_context
+    finally:
+        globals_obj.evaluation_context = old_context
+
+
 this_thread: SimpleNamespace = LocalProxy(lambda: _current_globals.get(None))
