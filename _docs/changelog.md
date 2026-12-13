@@ -3,6 +3,25 @@ layout: docs
 title: Change Log
 short_title: Change Log
 ---
+## [1.10.21](https://github.com/jhpyle/docassemble/releases/tag/v1.10.21) - 2026-12-12
+
+
+### Changed
+
+- User input is now filtered to remove Markdown. Previously it was
+  only filtered to remove HTML.
+- The `verbatim()` command now works differently when exporting to
+  XLSX.
+- Python dependencies updated to latest versions.
+- The packaging system now keeps track of the commits of `git`
+  installs.
+- A Bates numbering prefix can now be an empty string.
+
+
+### Fixed
+
+- Removal of stale interview sessions is now more efficient.
+
 ## [1.10.20](https://github.com/jhpyle/docassemble/releases/tag/v1.10.20) - 2026-12-07
 
 
