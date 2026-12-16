@@ -1,5 +1,18 @@
 # Change Log
 
+## [1.10.22] - 2026-12-15
+
+### Changed
+
+- Websockets connections no longer support polling.
+
+### Fixed
+
+- Issues with the websockets server supporting the Monitor feature.
+- Bugs related to OCR.
+- Issue with the way that the Celery server used PostgreSQL
+  connections.
+
 ## [1.10.21] - 2026-12-12
 
 ### Changed
