@@ -23921,6 +23921,7 @@ function daInitializeSocket() {
     daSocket = io.connect("http://" + document.domain + "/wsinterview", {
       path: daPathRoot + "ws/socket.io",
       query: "i=" + daYamlFilename,
+      transports: ["websocket"],
     });
   }
   if (
@@ -23930,6 +23931,7 @@ function daInitializeSocket() {
     daSocket = io.connect("https://" + document.domain + "/wsinterview", {
       path: daPathRoot + "ws/socket.io",
       query: "i=" + daYamlFilename,
+      transports: ["websocket"],
     });
   }
   //console.log("daInitializeSocket: socket is " + daSocket);
@@ -28234,6 +28236,7 @@ function daReadyFunction() {
       daSocket = io.connect("http://" + document.domain + "/observer", {
         path: daRootUrl + "/ws/socket.io",
         query: "i=" + daYamlFilename,
+        transports: ["websocket"],
       });
     }
     if (
@@ -28243,6 +28246,7 @@ function daReadyFunction() {
       daSocket = io.connect("https://" + document.domain + "/observer", {
         path: daRootUrl + "/ws/socket.io",
         query: "i=" + daYamlFilename,
+        transports: ["websocket"],
       });
     }
     if (typeof daSocket !== "undefined") {

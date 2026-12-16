@@ -10,23 +10,24 @@ import sys
 import time
 from gevent import monkey
 monkey.patch_all()
-from flask import session, request, Flask
+from flask import session, request, Flask, has_app_context
 from flask_socketio import SocketIO, join_room
 import netifaces as ni  # pylint: disable=import-error
 import redis
 from simplekv.memory.redisstore import RedisStore
-from sqlalchemy import select, create_engine
-from sqlalchemy.orm import joinedload, sessionmaker
+from sqlalchemy import select
+from sqlalchemy.orm import joinedload
 from docassemblekvsession import KVSessionExtension
 import docassemble.base.config
 docassemble.base.config.load(arguments=sys.argv)
 from docassemble.base.functions import server_context
 from docassemble.base.language.words import word
 from docassemble.base.logger import logmessage
-from docassemble.base.thread_context import this_thread
+from docassemble.base.thread_context import this_thread, global_context, empty_globals
 from docassemble.webapp.config import daconfig
 from docassemble.webapp.daredis import r as rr, redis_host, redis_port, redis_offset, r_store
-from docassemble.webapp.database import alchemy_connection_string, connect_args
+from docassemble.webapp.extensions import db
+from docassemble.webapp import flask_sql_config
 from docassemble.webapp.interview.user_dict import fetch_user_dict
 # from docassemble.webapp.lock import obtain_lock, release_lock
 from docassemble.webapp.monitor.hooks import get_chat_log
@@ -41,20 +42,13 @@ if 'cross site domains' in daconfig and isinstance(daconfig['cross site domains'
 else:
     origins = [daconfig.get('url root', '*')]
 
-alchemy_connect_string = alchemy_connection_string()
-if alchemy_connect_string.startswith('postgresql'):
-    engine = create_engine(alchemy_connect_string, connect_args=connect_args(), pool_pre_ping=True)
-else:
-    engine = create_engine(alchemy_connect_string, pool_pre_ping=True)
-
-SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)  # pylint: disable=invalid-name
-
 socketio = SocketIO()
 
 app = Flask(__name__)
-app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+flask_sql_config.init_app(app)
+db.init_app(app)
 app.secret_key = daconfig.get('secretkey', '38ihfiFehfoU34mcq_4clirglw3g4o87')
-socketio.init_app(app, async_mode='gevent', verify=False, logger=True, engineio_logger=True, cors_allowed_origins=origins)
+socketio.init_app(app, async_mode='gevent', verify=False, logger=True, engineio_logger=True, cors_allowed_origins=origins, transports=['websocket'])
 server_context.set_context('websockets')
 KVSessionExtension().init_app(app, session_kvstore=RedisStore(r_store))
 
@@ -64,26 +58,40 @@ secrets: dict[str, Any] = {}
 
 
 @contextmanager
+def ensure_app_context():
+    """Push an app context if there is none, as in background tasks.
+
+    Socket.IO event handlers already run inside a request context. When
+    a context is pushed here, popping it removes the scoped db.session.
+    """
+    if has_app_context():
+        yield
+    else:
+        with app.app_context():
+            yield
+
+
+@contextmanager
 def session_scope():
     """Provide a transactional scope around a series of operations."""
-    dbsession = SessionLocal()
-    try:
-        yield dbsession
-        dbsession.commit()
-    except:
-        dbsession.rollback()
-        raise
-    finally:
-        dbsession.close()
+    with ensure_app_context():
+        try:
+            yield db.session
+            db.session.commit()
+        except:
+            db.session.rollback()
+            raise
 
 
 @contextmanager
 def get_dbsession():
-    dbsession = SessionLocal()
-    try:
-        yield dbsession
-    finally:
-        dbsession.close()
+    """Provide db.session without committing at the end."""
+    with ensure_app_context():
+        try:
+            yield db.session
+        except:
+            db.session.rollback()
+            raise
 
 
 def background_thread(sid=None, user_id=None, temp_user_id=None):
@@ -172,7 +180,7 @@ def interview_start_being_controlled(data):
 
 @socketio.on('chat_log', namespace='/wsinterview')
 def chat_log(data):
-    with session_scope():
+    with session_scope(), global_context(empty_globals()):
         yaml_filename = data['i']
         user_dict = get_dict(yaml_filename)
         if user_dict is None:
@@ -243,7 +251,7 @@ def chat_message(data):
         user_id = int(user_id)
     if temp_user_id is not None:
         temp_user_id = int(temp_user_id)
-    with get_dbsession() as dbsession:
+    with get_dbsession() as dbsession, global_context(empty_globals()):
         user_dict = get_dict(yaml_filename)
         chat_mode = user_dict['_internal']['livehelp']['mode']
         open_to_peer = bool(chat_mode in ['peer', 'peerhelp'])
@@ -277,7 +285,7 @@ def wait_for_channel(the_rr, channel):
 
 @socketio.on('connect', namespace='/wsinterview')
 def on_interview_connect():
-    with session_scope():
+    with session_scope(), global_context(empty_globals()):
         logmessage("Client connected on interview")
         join_room(request.sid)
         interview_connect(request.args['i'])
@@ -286,7 +294,7 @@ def on_interview_connect():
 
 @socketio.on('connectagain', namespace='/wsinterview')
 def on_interview_reconnect(data):
-    with session_scope():
+    with session_scope(), global_context(empty_globals()):
         logmessage("Client reconnected on interview")
         interview_connect(data['i'])
         rr.publish('da:monitor', json.dumps({'messagetype': 'refreshsessions'}))
@@ -800,8 +808,8 @@ def monitor_chat_message(data):
     if secret is not None:
         secret = str(secret)
     # obtain_lock(session_id, yaml_filename)
-    this_thread.current_info = get_current_info(yaml_filename, session_id, secret)
-    with session_scope() as dbsession:
+    with session_scope() as dbsession, global_context(empty_globals()):
+        this_thread.current_info = get_current_info(yaml_filename, session_id, secret)
         try:
             steps, user_dict, encrypted = fetch_user_dict(session_id, yaml_filename, secret=secret)  # pylint: disable=unused-variable
         except BaseException as err:
@@ -841,7 +849,7 @@ def monitor_chat_message(data):
 
 @socketio.on('chat_log', namespace='/monitor')
 def monitor_chat_log(data):
-    with session_scope():
+    with session_scope(), global_context(empty_globals()):
         if 'monitor' not in session:
             socketio.emit('terminate', {}, namespace='/monitor', room=request.sid)
             return

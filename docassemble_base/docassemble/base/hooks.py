@@ -548,7 +548,7 @@ def manage_tts_objects(mode: int, **kwargs) -> None:
     return pm.hook.manage_tts_objects(mode=mode, kwargs=kwargs)
 
 def get_chat_log_internal(chat_mode, yaml_filename, session_id, user_id, temp_user_id, secret, self_user_id, self_temp_id) -> Any:
-    return pm.hook.get_chat_log(chat_mode=chat_mode, yaml_filename=yaml_filename, session_id=session_id, user_id=user_id, temp_user_id=temp_user_id, secret=secret, self_user_id=self_user_id, self_temp_id=self_temp_id)
+    return pm.hook.get_chat_log_internal(chat_mode=chat_mode, yaml_filename=yaml_filename, session_id=session_id, user_id=user_id, temp_user_id=temp_user_id, secret=secret, self_user_id=self_user_id, self_temp_id=self_temp_id)
 
 def get_ml_info(varname, default_package, default_file) -> Any:
     return pm.hook.get_ml_info(varname=varname, default_package=default_package, default_file=default_file)

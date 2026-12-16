@@ -105,7 +105,7 @@ def get_chat_log(chat_mode, yaml_filename, session_id, user_id, temp_user_id, se
                 messages.append({'id': record.id, 'is_self': is_self, 'temp_owner_id': record.temp_owner_id, 'temp_user_id': record.temp_user_id, 'owner_id': record.owner_id, 'user_id': record.user_id, 'modtime': modtime, 'message': message, 'roles': ['user']})
     return messages
 
-@hookimpl
+@hookimpl(specname="get_chat_log")
 def get_current_chat_log(yaml_filename, session_id, secret, utc=True, timezone=None):
     if timezone is None:
         timezone = get_default_timezone()

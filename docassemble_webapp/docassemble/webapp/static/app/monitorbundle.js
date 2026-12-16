@@ -5052,7 +5052,10 @@ function daPlaySound(key) {
   source.connect(daAudioContext.destination);
   source.start(0);
 }
-function daCheckNotifications() {
+// Browsers only allow Notification.requestPermission() to be called
+// from a short-running user-generated event handler, so pass
+// fromUserGesture = true only when calling from such a handler.
+function daCheckNotifications(fromUserGesture) {
   //console.log("daCheckNotifications");
   if (daNotificationsEnabled) {
     return;
@@ -5065,13 +5068,29 @@ function daCheckNotifications() {
     daNotificationsEnabled = true;
     return;
   }
-  if (Notification.permission !== "denied") {
-    Notification.requestPermission(function (permission) {
-      if (permission === "granted") {
-        daNotificationsEnabled = true;
-      }
-    });
+  if (Notification.permission === "denied") {
+    return;
   }
+  if (!fromUserGesture) {
+    // Defer the permission request until the next click or keypress.
+    $(document).off(".daNotifyPermission");
+    $(document).on(
+      "click.daNotifyPermission keydown.daNotifyPermission",
+      function () {
+        $(document).off(".daNotifyPermission");
+        if (daAvailableForChat) {
+          daCheckNotifications(true);
+        }
+      },
+    );
+    return;
+  }
+  $(document).off(".daNotifyPermission");
+  Notification.requestPermission(function (permission) {
+    if (permission === "granted") {
+      daNotificationsEnabled = true;
+    }
+  });
 }
 function daNotifyOperator(key, mode, message) {
   //console.log("daNotifyOperator: " + key + " " + mode + " " + message);
@@ -5119,13 +5138,6 @@ function daNotifyOperator(key, mode, message) {
   }
   if (Notification.permission === "granted") {
     var notification = new Notification(message);
-  } else if (Notification.permission !== "denied") {
-    Notification.requestPermission(function (permission) {
-      if (permission === "granted") {
-        var notification = new Notification(message);
-        daNotificationsEnabled = true;
-      }
-    });
   }
 }
 function daPhoneNumberOk() {
@@ -5815,6 +5827,7 @@ function daReadyFunction() {
   if (location.protocol === "http:" || document.location.protocol === "http:") {
     daSocket = io.connect("http://" + document.domain + "/monitor", {
       path: daRootUrl + "ws/socket.io",
+      transports: ["websocket"],
     });
   }
   if (
@@ -5823,6 +5836,7 @@ function daReadyFunction() {
   ) {
     daSocket = io.connect("https://" + document.domain + "/monitor", {
       path: daRootUrl + "ws/socket.io",
+      transports: ["websocket"],
     });
   }
   //console.log("socket is " + daSocket)
@@ -6086,7 +6100,7 @@ function daReadyFunction() {
     daPlaySound("signinout");
   });
   $("#daNotAvailable").click(function (event) {
-    daCheckNotifications();
+    daCheckNotifications(true);
     $("#daNotAvailable").addClass("dainvisible");
     $("#daAvailable").removeClass("dainvisible");
     daAvailableForChat = true;
