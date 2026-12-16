@@ -25,7 +25,7 @@ from docassemble.base.language.words import word
 from docassemble.base.logger import logmessage
 from docassemble.base.thread_context import this_thread, global_context, empty_globals
 from docassemble.webapp.config import daconfig
-from docassemble.webapp.daredis import r as rr, redis_host, redis_port, redis_offset, r_store
+from docassemble.webapp.daredis import r as rr, redis_host, redis_port, redis_offset, r_store, redis_password, redis_username, ssl_opts
 from docassemble.webapp.extensions import db
 from docassemble.webapp import flask_sql_config
 from docassemble.webapp.interview.user_dict import fetch_user_dict
@@ -107,7 +107,7 @@ def background_thread(sid=None, user_id=None, temp_user_id=None):
         with session_scope() as dbsession:
             person = dbsession.execute(select(UserModel).options(joinedload(UserModel.roles)).filter_by(id=user_id)).scalar()
         user_is_temp = person is not None
-    r = redis.StrictRedis(host=redis_host, port=redis_port, db=redis_offset)
+    r = redis.StrictRedis(host=redis_host, port=redis_port, db=redis_offset, password=redis_password, username=redis_username, **ssl_opts)
 
     partners = set()
     pubsub = r.pubsub()
@@ -465,7 +465,7 @@ def monitor_thread(sid=None, user_id=None):
             person = dbsession.execute(select(UserModel).options(joinedload(UserModel.roles)).filter_by(id=user_id)).scalar()
         else:
             person = None
-    r = redis.StrictRedis(host=redis_host, port=redis_port, db=redis_offset)
+    r = redis.StrictRedis(host=redis_host, port=redis_port, db=redis_offset, password=redis_password, username=redis_username, **ssl_opts)
     listening_sids = set()
     pubsub = r.pubsub()
     pubsub.subscribe(['da:monitor', sid])
@@ -910,7 +910,7 @@ def monitor_chat_log(data):
 
 def observer_thread(sid=None, key=None):
     logmessage("Started observer thread for " + str(sid))
-    r = redis.StrictRedis(host=redis_host, port=redis_port, db=redis_offset)
+    r = redis.StrictRedis(host=redis_host, port=redis_port, db=redis_offset, password=redis_password, username=redis_username, **ssl_opts)
     pubsub = r.pubsub()
     pubsub.subscribe([key, sid])
     for item in pubsub.listen():
