@@ -852,7 +852,7 @@ def ocr_finalize(*pargs, **kwargs):
                         save_user_dict(session_code, user_dict, yaml_filename, secret=secret, encrypt=is_encrypted, manual_user_id=user_info['theid'], steps=steps)
                     release_lock(session_code, yaml_filename)
                     return ReturnValue(ok=True, value=True)
-                return ReturnValue(ok=True, value=message, content=ocr_finalize(*pargs, **kwargs), extra=kwargs.get('extra', None))
+                return ReturnValue(ok=True, value=message, content=do_ocr_finalize(*pargs, **kwargs), extra=kwargs.get('extra', None))
             except BaseException as the_error:
                 logmessage("Error in ocr_finalize: " + the_error.__class__.__name__ + ': ' + str(the_error))
                 return ReturnValue(ok=False, value=str(the_error), error_message=str(the_error), extra=kwargs.get('extra', None))
