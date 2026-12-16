@@ -14329,7 +14329,7 @@ def ocr_page(indexno, doc=None, lang=None, pdf_to_ppm='pdf_to_ppm', ocr_resoluti
             the_file = doc.page_path(page, 'page', wait=False)
         if the_file is None:
             output_file = tempfile.NamedTemporaryFile()
-            args = [str(pdf_to_ppm), '-r', str(ocr_resolution), '-f', str(page), '-l', str(page)]
+            args = [str(pdf_to_ppm), '-scale-to', str(ocr_resolution), '-f', str(page), '-l', str(page)]
             if x is not None:
                 args.extend(['-x', str(x)])
             if y is not None:
