@@ -1,5 +1,12 @@
 # Change Log
 
+## [1.10.23] - 2026-12-17
+
+### Fixed
+
+- Refined the Markdown filter introduced in 1.10.21 to avoid false
+  positives.
+
 ## [1.10.22] - 2026-12-15
 
 ### Changed

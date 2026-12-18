@@ -180,33 +180,100 @@ from .helpers import (
 from .user_dict import fetch_user_dict, fetch_previous_user_dict
 from .config import main_page_parts, INDEX_PATH, HTML_INDEX_PATH
 
-_md_inline_chars = re.compile(r'[`*\[\]{}]')
-_md_runs = re.compile(r'_{2,}|~{2,}')
-_md_emphasis_underscore = re.compile(r'(?<![^\W_])_|_(?![^\W_])')
-_md_html_open = re.compile(r'<(?=[A-Za-z/!?])')
-_md_line_start = re.compile(r'^(?:[ \t]|[#>|])+', flags=re.MULTILINE)
-_md_rule_line = re.compile(r'^[-=:|+ \t]+$', flags=re.MULTILINE)
+_md_paragraph_break = re.compile(r'(\n[ \t]*\n)')
+# Delimiter runs for inline code, emphasis, and strikethrough
+_md_delimiter_run = re.compile(r'`+|\*+|_+|~{2,}')
+_md_braces = re.compile(r'\{([^{}]*)\}')
+# Links, images, footnotes, and reference definitions: remove the "]"
+_md_link = re.compile(r'\](?=[ \t]?[\[(])')
+_md_ref_definition = re.compile(r'^([ \t]*\[[^\]]*)\](?=:)', flags=re.MULTILINE)
+# Sensitive docassemble markup: remove the "[". Markup that accepts
+# options is matched even without a "]", because a "]" might follow in
+# the text into which the input is inserted. It is also matched at the
+# end of a line or of the text, where a trailing space is stripped but
+# could be supplied by what follows. "[[" and [NO_EMOJIS] are included
+# because they are removed before other markup is processed, so
+# [FI[[LE 1]]] or [FI[NO_EMOJIS]LE 1] would turn into [FILE 1].
+_md_da_tag = re.compile(
+    r'\[(?=\['
+    r'|(?:FILE|FIELD|TARGET|EMOJI|QR|MAP|(?:YOUTUBE|VIMEO)[0-9:]*)(?:\s|\Z)'
+    r'|(?:INDENTBY|REDACTION|END_TWOCOL)'
+    r'|(?:PAGENUM|BEGIN_TWOCOL|BREAK|BEGIN_CAPTION|VERTICAL_LINE|END_CAPTION'
+    r'|START_INDENTATION|STOP_INDENTATION|NO_EMOJIS)\])'
+)
+_md_html_open = re.compile(r'<(?=[A-Za-z/!?]|[^<> !]+@[^@<> ]+>)')
+_md_entity = re.compile(r'&(?=#?[A-Za-z0-9]+;)')
+# Trailing whitespace (two spaces make a hard line break)
+_md_trailing_space = re.compile(r'[ \t]+$', flags=re.MULTILINE)
+# Block constructs at the start of a line
+_md_indent = re.compile(r'^(?: {4,}|[ ]*\t)[ \t]*', flags=re.MULTILINE)
+_md_heading = re.compile(r'^([ ]{0,3})#+', flags=re.MULTILINE)
+_md_blockquote = re.compile(r'^([ ]{0,3})>+', flags=re.MULTILINE)
+_md_bullet = re.compile(r'^([ ]{0,3})[-*+](?=[ \t]|$)', flags=re.MULTILINE)
+_md_ordered = re.compile(r'^([ ]{0,3}\d+)[.)](?=[ \t]|$)', flags=re.MULTILINE)
+_md_definition = re.compile(r'^([ ]{0,3})[:~](?=[ \t])', flags=re.MULTILINE)
+_md_fence = re.compile(r'^([ ]{0,3})(?:`{3,}|~{3,})', flags=re.MULTILINE)
+_md_rule_line = re.compile(r'^[-=:|+*_ \t]*[-=:|+*_][-=:|+*_ \t]*$', flags=re.MULTILINE)
+
+
+def _md_remove_delimiter_pairs(paragraph):
+    """Remove delimiter runs that could pair up into a code span,
+    emphasis, or strikethrough. A run of * or _ surrounded by
+    whitespace, and a run of _ between letters or digits, cannot open
+    or close emphasis, so it is left alone, as is a run without a
+    partner.
+
+    """
+    candidates = {}
+    for m in _md_delimiter_run.finditer(paragraph):
+        char = m.group(0)[0]
+        if char in '*_~':
+            before = paragraph[m.start() - 1] if m.start() > 0 else ' '
+            after = paragraph[m.end()] if m.end() < len(paragraph) else ' '
+            if before.isspace() and after.isspace():
+                continue
+            if char == '_' and before.isalnum() and after.isalnum():
+                continue
+        candidates.setdefault(char, []).append(m.span())
+    to_remove = []
+    for spans in candidates.values():
+        to_remove.extend(spans[:len(spans) - len(spans) % 2])
+    for start, end in sorted(to_remove, reverse=True):
+        paragraph = paragraph[:start] + paragraph[end:]
+    return paragraph
 
 
 def sanitize_markdown(text):
-    """Remove anything from user input that Markdown could interpret,
-    including incomplete constructs, so that the text can be safely
-    inserted into content that will later be converted from Markdown.
+    """Remove Markdown (and docassemble markup) constructs from user
+    input so that the text can be safely inserted into content that
+    will later be converted from Markdown.
 
-    Underscores between letters/digits (e.g., in e-mail addresses or
-    identifiers like ``single_parent``) are preserved because they are
-    not treated as emphasis.
+    Only characters that would actually cause the text to render
+    differently are removed. For example, ``[foo](bar)`` becomes
+    ``[foo(bar)``, ``*foo*`` becomes ``foo``, and ``* foo`` at the
+    start of a line becomes `` foo``, but ``*foo``, ``2 * 3``,
+    ``[sic]``, and ``single_parent`` are left alone.
 
     """
     if not isinstance(text, str):
         return text
     while True:
         orig = text
-        text = _md_inline_chars.sub('', text)
-        text = _md_runs.sub('', text)
-        text = _md_emphasis_underscore.sub('', text)
+        text = _md_trailing_space.sub('', text)
+        text = ''.join(part if i % 2 else _md_remove_delimiter_pairs(part) for i, part in enumerate(_md_paragraph_break.split(text)))
+        text = _md_braces.sub(r'\1', text)
+        text = _md_link.sub('', text)
+        text = _md_ref_definition.sub(r'\1', text)
+        text = _md_da_tag.sub('', text)
         text = _md_html_open.sub('', text)
-        text = _md_line_start.sub('', text)
+        text = _md_entity.sub('', text)
+        text = _md_indent.sub('', text)
+        text = _md_heading.sub(r'\1', text)
+        text = _md_blockquote.sub(r'\1', text)
+        text = _md_bullet.sub(r'\1', text)
+        text = _md_ordered.sub(r'\1', text)
+        text = _md_definition.sub(r'\1', text)
+        text = _md_fence.sub(r'\1', text)
         text = _md_rule_line.sub('', text)
         if text == orig:
             return text
