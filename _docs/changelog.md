@@ -3,6 +3,20 @@ layout: docs
 title: Change Log
 short_title: Change Log
 ---
+## [1.10.24](https://github.com/jhpyle/docassemble/releases/tag/v1.10.24) - 2026-12-23
+
+
+### Changed
+
+- If `gotenberg` is enabled, it is now assumed that the Gotenberg
+  server is running version 9 unless `version: 8` is present under the
+  `gotenberg` section of the Configuration.
+
+
+### Fixed
+
+- Auth0 and Azure now require verified email addresses.
+
 ## [1.10.23](https://github.com/jhpyle/docassemble/releases/tag/v1.10.23) - 2026-12-17
 
 

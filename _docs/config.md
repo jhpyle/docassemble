@@ -4963,7 +4963,7 @@ docker run -d --name docassemble \
 jhpyle/docassemble
 {% endhighlight %}
 
-Then you can set the `gotenberg url` as follows:
+Then you can set the `url` of `gotenberg` as follows:
 
 {% highlight yaml %}
 enable unoconv: false
@@ -4995,6 +4995,18 @@ save memory but to prevent any conflicts between [Gotenberg]'s use of
 containers are running on the same host. After you change `enable
 unoconv`, you need to do a `docker stop`/`docker start` for the change
 to fully take effect.
+
+By default, **docassemble** assumes you are running version 9 of
+Gotenberg, but if you are still using version 8 of Gotenberg, you can
+get backward compatibility by adding `version: 8` to the
+configuration:
+
+{% highlight yaml %}
+enable unoconv: false
+gotenberg:
+  version: 8
+  url: http://gotenberg:3000
+{% endhighlight %}
 
 Another third party service that you can use is [ConvertAPI], a web
 service for file conversion. To enable this, sign up with
@@ -5365,7 +5377,7 @@ For more information about how to obtain these keys, see the
 [Keycloak], [Authentik], [Zitadel], [miniOrange] and [Azure].
 
 Note that in [YAML], dictionary keys must be unique. So you can only
-have one `ouath:` line in your configuration. Put all of your
+have one `oauth:` line in your configuration. Put all of your
 [OAuth2] configuration details (for Google logins, Google Drive
 integration, OneDrive integration, etc.) within a single `oauth`
 directive.
