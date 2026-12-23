@@ -21,6 +21,7 @@ python -m docassemble.base.pattern_server &
 NLTKPID=%1
 
 function stopfunc {
+    trap '' SIGINT SIGTERM
     kill -SIGTERM $NLTKPID
     rm -f "${NLTKSOCKET:-/var/run/nltk/da_nltk.sock}"
     exit 0

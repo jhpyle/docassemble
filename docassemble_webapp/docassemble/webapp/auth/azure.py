@@ -36,10 +36,18 @@ class AzureSignIn(OAuthSignIn):
                   'redirect_uri': self.get_callback_url()}
         )
         me = oauth_session.get('me').json()
+        email = me.get('mail')
+        if not email:
+             return (None, None, None, None)
+        principal_name = me.get('userPrincipalName') or ''
+        if email.rsplit('@', 1)[-1].lower() != principal_name.rsplit('@', 1)[-1].lower():
+            email = principal_name
+        if not email:
+            return (None, None, None, None)
         return (
             'azure$' + str(me['id']),
-            me.get('mail').split('@')[0],
-            me.get('mail'),
+            email.split('@')[0],
+            email,
             {'first_name': me.get('givenName', None),
              'last_name': me.get('surname', None),
              'name': me.get('displayName', me.get('userPrincipalName', None))}

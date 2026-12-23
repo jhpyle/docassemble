@@ -11,6 +11,7 @@ python -m docassemble.webapp.watchdog &
 WATCHDOGPID=%1
 
 function stopfunc {
+    trap '' SIGINT SIGTERM
     kill -SIGTERM $WATCHDOGPID
     exit 0
 }

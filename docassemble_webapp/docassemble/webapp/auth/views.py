@@ -3,7 +3,7 @@
 import re
 from flask import abort, flash, current_app, redirect, request, session
 from flask_login import current_user, login_user
-from sqlalchemy import select
+from sqlalchemy import func, select
 from docassemble.base.language.words import word
 from docassemble.webapp.config import daconfig
 from docassemble.webapp.app_object import flaskapp as app
@@ -76,8 +76,8 @@ def oauth_callback(provider):
         return redirect(url_for('admin.interview_list', from_login='1'))
     user = db.session.execute(select(UserModel).options(db.joinedload(UserModel.roles)).filter_by(social_id=social_id)).scalar()
     if not user:
-        user = db.session.execute(select(UserModel).options(db.joinedload(UserModel.roles)).where(UserModel.email.ilike(email))).scalar()
-        if user and not user.social_id.startswith('local') and not daconfig.get('allow external auth with multiple methods', False) and social_id.split('$')[0] != user.social_id.split('$')[0]:
+        user = db.session.execute(select(UserModel).options(db.joinedload(UserModel.roles)).where(func.lower(UserModel.email) == email.lower())).scalar()
+        if user and not user.social_id.startswith('local') and not daconfig.get('allow external auth with multiple methods', False):
             flash(word('There is already an account on the system with the e-mail address') + " " + str(email) + ".  " + word("Please log in to that account."), 'error')
             return redirect(url_for('user.login'))
     if user and user.social_id is not None and user.social_id.startswith('local') and not daconfig.get('allow external auth to bypass local auth', False):

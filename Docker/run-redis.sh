@@ -13,6 +13,7 @@ set -- $LOCALE
 export LANG=$1
 
 function stopfunc {
+    trap '' SIGINT SIGTERM
     redis-cli shutdown
     echo "backing up redis" >&2
     if [ "${S3ENABLE:-false}" == "true" ]; then

@@ -25,6 +25,7 @@ chown -R postgres:postgres /var/run/postgresql
 chown -R postgres:postgres /var/log/postgresql
 
 function stopfunc {
+    trap '' SIGINT SIGTERM
     if [[ ! $CONTAINERROLE =~ .*:(all):.* ]]; then
 	echo "waiting for deregistration" >&2
 	sleep 7

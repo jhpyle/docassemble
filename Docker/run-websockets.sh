@@ -18,6 +18,7 @@ python -u -m docassemble.webapp.socketserver &
 WEBSOCKETSPID=%1
 
 function stopfunc {
+    trap '' SIGINT SIGTERM
     kill -SIGTERM $WEBSOCKETSPID
     exit 0
 }

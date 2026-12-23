@@ -120,6 +120,7 @@ if [ "${DAREADONLYFILESYSTEM:-false}" == "false" ]; then
 fi
 
 function stopfunc {
+    trap '' SIGINT SIGTERM
     if [[ $CONTAINERROLE =~ .*:(log):.* ]] && [ -f /var/run/uwsgi/uwsgilog.pid ]; then
 	UWSGILOG_PID=$(</var/run/uwsgi/uwsgilog.pid)
 	if [ $? -eq 0 ]; then

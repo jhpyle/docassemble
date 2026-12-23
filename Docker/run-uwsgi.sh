@@ -14,6 +14,7 @@ export LANG=$1
 export HOME=/var/www
 
 function stopfunc {
+    trap '' SIGINT SIGTERM
     UWSGI_PID=$(</var/run/uwsgi/uwsgi.pid) || exit 0
     echo "Sending stop command" >&2
     kill -INT $UWSGI_PID

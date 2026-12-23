@@ -4,6 +4,7 @@ import os.path
 import subprocess
 import tempfile
 import filecmp
+import json
 import shutil
 # import sys
 import re
@@ -58,16 +59,34 @@ def copy_if_different(source, destination):
         shutil.copyfile(source, destination)
 
 
+def gotenberg_major_version():
+    version = daconfig['gotenberg'].get('version', 9)
+    try:
+        return int(str(version).strip().split('.', 1)[0])
+    except ValueError:
+        logmessage("gotenberg_major_version: invalid gotenberg version " + repr(version) + "; assuming 9")
+        return 9
+
+
 def gotenberg_to_pdf(from_file, to_file, pdfa, tagged, password, owner_password):
-    if pdfa:
-        data = {
-          'nativePdfFormat': 'PDF/A-1a',
-          'pdfa': 'PDF/A-1b',
-        }
+    data = {}
+    profiles = []
+    if gotenberg_major_version() < 9:
+        if pdfa:
+            data['pdfa'] = 'PDF/A-2b'
+        if tagged:
+            data['pdfua'] = 'true'
     else:
-        data = {}
-    if tagged:
-        data['pdfua'] = True
+        if tagged:
+            # Have LibreOffice export a structure tree so that the remediate
+            # stage can produce PDF/UA from it.
+            data['nativeTaggedPdf'] = 'true'
+            profiles.append('PDF/UA-1')
+        if pdfa:
+            # The "a" (accessible) conformance level requires a tagged PDF.
+            profiles.insert(0, 'PDF/A-2a' if tagged else 'PDF/A-2b')
+        if profiles:
+            data['stages'] = json.dumps([{'op': 'remediate', 'profile': profiles if len(profiles) > 1 else profiles[0]}])
     url = daconfig['gotenberg']['url']
     gotenberg_username = daconfig['gotenberg'].get('username', None)
     gotenberg_password = daconfig['gotenberg'].get('password', None)
@@ -80,6 +99,9 @@ def gotenberg_to_pdf(from_file, to_file, pdfa, tagged, password, owner_password)
         logmessage("call to " + url + " returned status code " + str(r.status_code))
         logmessage(r.text)
         raise DAException("Call to gotenberg did not succeed")
+    residual = r.headers.get('Gotenberg-Remediation-Residual', None)
+    if residual not in (None, '0'):
+        logmessage("gotenberg_to_pdf: remediation to " + ' and '.join(profiles) + " left " + str(residual) + " violation(s); fixes rolled back: " + str(r.headers.get('Gotenberg-Remediation-Rolled-Back', 'unknown')))
     with open(to_file, 'wb') as fp:
         fp.write(r.content)
     if password or owner_password:

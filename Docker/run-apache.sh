@@ -59,6 +59,7 @@ if [[ $CONTAINERROLE =~ .*:(log):.* ]]; then
 fi
 
 function stopfunc {
+    trap '' SIGINT SIGTERM
     echo "Sending stop command"
     /usr/sbin/apache2ctl stop
     echo "Waiting for apache to stop"

@@ -1,6 +1,7 @@
-from flask import redirect, request
+from flask import flash, redirect, request
 from rauth import OAuth2Service
 from docassemble.base.error import DAException
+from docassemble.base.language.words import word
 from docassemble.webapp.config import daconfig
 from .helpers import safe_json_loads
 from .oauth import OAuthSignIn
@@ -46,4 +47,7 @@ class Auth0SignIn(OAuthSignIn):
         email = me.get('email')
         if user_id is None or username is None or email is None:
             raise DAException("Error: could not get necessary information from Auth0")
+        if me.get('email_verified') is not True:
+            flash(word('You cannot log in until your e-mail address has been confirmed.'), 'error')
+            return None, None, None, None
         return social_id, username, email, {'name': me.get('name', None)}
