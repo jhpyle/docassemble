@@ -75,6 +75,7 @@ from .filter.utils import convert_svg_to_png
 from .functions import (
     DANav,
     RawValue,
+    action_is_restricted,
     altyaml,
     custom_types,
     get_action_stack,
@@ -96,6 +97,7 @@ from .functions import (
     set_current_variable,
     single_paragraph,
     space_to_underscore,
+    stash_action,
     static_filename_path,
     undefine,
     url_action,
@@ -119,7 +121,7 @@ from .logger import logmessage
 from .pandoc import MyPandoc, word_to_pdf, update_references
 from .pdftk import fill_template
 from .thread_context import this_thread
-from .util import objects_from_structure, objects_from_data
+from .util import DADict, DAList, objects_from_structure, objects_from_data
 
 equals_byte = bytes('=', 'utf-8')
 RangeType = type(range(1, 2))
@@ -5915,7 +5917,10 @@ class Question:
                 if hasattr(field, 'action'):
                     if 'action' not in extras:
                         extras['action'] = {}
-                    extras['action'][field.number] = json.dumps(substitute_vars_action(field.action, self.is_generic, the_x, iterators))
+                    the_action = substitute_vars_action(field.action, self.is_generic, the_x, iterators)
+                    if action_is_restricted(the_action['action']):
+                        the_action = stash_action(the_action['action'], the_action['arguments'])
+                    extras['action'][field.number] = json.dumps(the_action)
                 if hasattr(field, 'extras'):
                     if 'show_if_js' in field.extras:
                         the_expression = field.extras['show_if_js']['expression'].text(user_dict).strip()
@@ -8639,12 +8644,16 @@ class Interview:
                                 if illegal_variable_name(interview_status.current_info['arguments'][the_key]):
                                     raise DASourceError("Invalid name " + interview_status.current_info['arguments'][the_key])
                                 interview_status.current_info['action_' + the_key] = eval(interview_status.current_info['arguments'][the_key], user_dict)
+                                if the_key == 'list' and not isinstance(interview_status.current_info['action_list'], DAList):
+                                    raise DASourceError("Invalid name " + interview_status.current_info['arguments'][the_key])
                     if interview_status.current_info['action'] in ('_da_dict_remove', '_da_dict_add', '_da_dict_complete'):
                         for the_key in ('dict', 'item', 'items'):
                             if the_key in interview_status.current_info['arguments']:
                                 if illegal_variable_name(interview_status.current_info['arguments'][the_key]):
                                     raise DASourceError("Invalid name " + interview_status.current_info['arguments'][the_key])
                                 interview_status.current_info['action_' + the_key] = eval(interview_status.current_info['arguments'][the_key], user_dict)
+                                if the_key == 'dict' and not isinstance(interview_status.current_info['action_dict'], DADict):
+                                    raise DASourceError("Invalid name " + interview_status.current_info['arguments'][the_key])
                 # else:
                 #    logmessage("assemble: there is no action in the current_info")
                 try:

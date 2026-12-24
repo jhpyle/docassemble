@@ -1,6 +1,8 @@
 # ruff: noqa: F401
 # pylint: disable=unused-import
 # mypy: disable-error-code="var-annotated"
+import hashlib
+import hmac
 import html
 import re
 import sys
@@ -1797,7 +1799,14 @@ def interview_url_action(action, **kwargs):
             action = '_da_priority_action'
     temporary = kwargs.pop('temporary', None)
     once_temporary = kwargs.pop('once_temporary', None)
-    args['action'] = myb64quote(json.dumps({'action': action, 'arguments': kwargs}))
+    # The stashed action needs to last at least as long as the temporary URL that leads to it.
+    minimum_lifetime = 0
+    for duration in (temporary, once_temporary):
+        if isinstance(duration, (int, float)) and duration > 0:
+            minimum_lifetime = max(minimum_lifetime, int(duration * 60 * 60))
+        elif duration is not None:
+            minimum_lifetime = max(minimum_lifetime, 24 * 60 * 60)
+    args['action'] = myb64quote(json.dumps(stash_action(action, kwargs, minimum_lifetime=minimum_lifetime)))
     if not do_local:
         args['_external'] = True
     try:
@@ -3665,6 +3674,7 @@ def process_action():
     if the_action == '_da_set':
         for the_args in this_thread.current_info['arguments']['variables']:
             # logmessage("defining " + repr(the_args))
+            check_action_target(the_args[0], get_current_user_dict())
             define(*the_args)
             # logmessage("done defining " + repr(the_args))
         unique_id = this_thread.current_info['user']['session_uid']
@@ -3677,7 +3687,8 @@ def process_action():
         raise ForcedReRun()
     if the_action == '_da_undefine':
         for undef_var in this_thread.current_info['arguments']['variables']:
-            undefine(undef_var)
+            if action_target_exists(undef_var, get_current_user_dict()):
+                undefine(undef_var)
         unique_id = this_thread.current_info['user']['session_uid']
         if 'event_stack' in this_thread.internal and unique_id in this_thread.internal['event_stack'] and len(this_thread.internal['event_stack'][unique_id]) and this_thread.internal['event_stack'][unique_id][0]['action'] == the_action and list_same(this_thread.internal['event_stack'][unique_id][0]['arguments']['variables'], this_thread.current_info['arguments']['variables']):
             # logmessage("popped the da_undefine")
@@ -3685,7 +3696,8 @@ def process_action():
         raise ForcedReRun()
     if the_action == '_da_invalidate':
         for undef_var in this_thread.current_info['arguments']['variables']:
-            undefine(undef_var, invalidate=True)
+            if action_target_exists(undef_var, get_current_user_dict()):
+                undefine(undef_var, invalidate=True)
         unique_id = this_thread.current_info['user']['session_uid']
         if 'event_stack' in this_thread.internal and unique_id in this_thread.internal['event_stack'] and len(this_thread.internal['event_stack'][unique_id]) and this_thread.internal['event_stack'][unique_id][0]['action'] == the_action and list_same(this_thread.internal['event_stack'][unique_id][0]['arguments']['variables'], this_thread.current_info['arguments']['variables']):
             this_thread.internal['event_stack'][unique_id].pop(0)
@@ -3902,6 +3914,42 @@ def process_action():
     force_ask(the_action)
 
 
+def action_is_restricted(action):
+    """Return True if an action cannot be requested directly by the browser."""
+    return action == 'need' or action.startswith('_da_')
+
+
+def stash_action(action, arguments, minimum_lifetime=0):
+    """Store an action in Redis and return a ``_da_pre`` action that refers to it.
+
+    The browser is not trusted to specify special actions, so it is given a
+    code that it can exchange for an action that the server created.
+
+    Args:
+        action (str): The name of the action.
+        arguments (dict): The arguments of the action.
+        minimum_lifetime (int, optional): The minimum number of seconds that
+            the action should be available, if that is longer than the
+            ``action lifetime`` in the Configuration.
+
+    Returns:
+        dict: An action dictionary that can be sent to the browser.
+    """
+    lifetime = max(int(float(get_config('action lifetime', 24)) * 60 * 60), minimum_lifetime, 1)
+    data = json.dumps({'action': action, 'arguments': arguments})
+    secret = get_config('secretkey')
+    if secret:
+        # Using the same code for the same action in the same session prevents
+        # Redis from accumulating new keys every time a screen is loaded. The
+        # lifetime is included so that a long-lasting action is not shortened.
+        material = json.dumps([this_thread.current_info.get('yaml_filename'), this_thread.current_info.get('session'), lifetime, data])
+        code = hmac.new(str(secret).encode(), ('action_pre:' + material).encode(), hashlib.sha256).hexdigest()
+    else:
+        code = random_string(32)
+    get_server_redis().set('da:action_pre:' + code, data, ex=lifetime)
+    return {'action': '_da_pre', 'arguments': {'code': code}}
+
+
 def url_action(action, **kwargs):
     """Return a URL that triggers an action in the current interview.
 
@@ -3926,7 +3974,7 @@ def url_action(action, **kwargs):
         if is_priority:
             kwargs = {'_action': action, '_arguments': kwargs}
             action = '_da_priority_action'
-    return url_of('flex_interview', action=myb64quote(json.dumps({'action': action, 'arguments': kwargs})), i=this_thread.current_info['yaml_filename'])
+    return url_of('flex_interview', action=myb64quote(json.dumps(stash_action(action, kwargs))), i=this_thread.current_info['yaml_filename'])
 
 
 def myb64quote(text):
@@ -4614,6 +4662,87 @@ def illegal_variable_name(var):
     detector = docassemble.base.astparser.DetectIllegal()
     detector.visit(t)
     return detector.illegal
+
+
+# Variables that actions cannot set or undefine, and whose attributes and items it cannot set or undefine
+PROTECTED_ROOTS = frozenset([
+    '_internal',
+    'nav',
+    'url_args',
+    'role_needed',
+    'role',
+    'speak_text',
+    'track_location',
+    'multi_user',
+    'menu_items',
+    'allow_cron',
+    'i',
+    'j',
+    'k',
+    'l',
+    'm',
+    'n',
+])
+PROTECTED_ATTRIBUTES = ('instanceName', 'has_nonrandom_instance_name')
+
+
+def check_action_target(var, user_dict):
+    """Raise a DAError if a variable name supplied by the browser refers to
+    something other than an interview answer.
+
+    illegal_variable_name() only looks at the syntax of a name. A
+    syntactically clean name can still lead to a module, a class, or
+    an internal object containing source code. So every object that the name
+    passes through must be a DAObject, or a dict or list that is
+    being indexed. If part of the name is undefined, the resulting
+    NameError, AttributeError, or LookupError is not caught, so that it can
+    trigger the asking of a question.
+    """
+    from docassemble.base.util import DAObject, DALazyTemplate  # pylint: disable=import-outside-toplevel
+    if not isinstance(var, str) or illegal_variable_name(var):
+        raise DAError("Illegal variable name")
+    try:
+        node = ast.parse(var.strip(), mode='eval').body
+    except SyntaxError as err:
+        raise DAError("Illegal variable name") from err
+    steps = []
+    while isinstance(node, (ast.Attribute, ast.Subscript)):
+        steps.append(node)
+        node = node.value
+    if not isinstance(node, ast.Name) or node.id in PROTECTED_ROOTS:
+        raise DAError("Illegal variable name")
+    if len(steps) == 0:
+        return
+    steps.reverse()
+    if isinstance(steps[-1], ast.Attribute) and steps[-1].attr in PROTECTED_ATTRIBUTES:
+        raise DAError("Illegal variable name")
+    current = eval(node.id, user_dict)
+    for indexno, step in enumerate(steps):
+        # The attributes of a template or table include source code and the interview answers themselves.
+        if isinstance(current, DALazyTemplate):
+            raise DAError("Illegal variable name")
+        if not isinstance(current, DAObject) and not (isinstance(step, ast.Subscript) and isinstance(current, (dict, list))):
+            raise DAError("Illegal variable name")
+        if indexno == len(steps) - 1:
+            return
+        if isinstance(step, ast.Attribute):
+            current = getattr(current, step.attr)
+        else:
+            current = current[eval(ast.unparse(step.slice), user_dict)]
+
+
+def action_target_exists(var, user_dict):
+    """Apply check_action_target() without triggering the asking of a
+    question. Returns False if part of the path to the variable is undefined."""
+    was_probing = this_thread.probing
+    this_thread.probing = True
+    try:
+        check_action_target(var, user_dict)
+    except (NameError, AttributeError, LookupError, TypeError):
+        return False
+    finally:
+        this_thread.probing = was_probing
+    return True
 
 
 def single_paragraph(text):

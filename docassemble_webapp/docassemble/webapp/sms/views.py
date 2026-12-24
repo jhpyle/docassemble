@@ -48,7 +48,7 @@ from docassemble.webapp.sessions import update_session, session_context
 from docassemble.webapp.twilio.helpers import twilio_config
 from docassemble.webapp.users.models import TempUser
 from docassemble.webapp.users.views import load_user
-from docassemble.webapp.utils.helpers import process_file, myb64unquote, url_for
+from docassemble.webapp.utils.helpers import process_file, myb64unquote, json64unquote, tidy_action, url_for
 from docassemble.webapp.utils.logger import logmessage
 
 sms_bp = Blueprint(
@@ -237,7 +237,7 @@ def do_sms(form, base_url, url_root, config='default', save=True):
                     arguments[parts[0]] = parts[1]
             if 'action' in arguments:
                 # logmessage(myb64unquote(urllibunquote(arguments['action'])))
-                action = json.loads(myb64unquote(urllibunquote(arguments['action'])))
+                action = tidy_action(json64unquote(urllibunquote(arguments['action'])))
                 # logmessage("Action is " + str(action))
                 action_performed = True
                 accepting_input = False

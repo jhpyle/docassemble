@@ -665,6 +665,13 @@ def load(**kwargs):
         except:
             config_error("Invalid session lifetime seconds.")
             del daconfig['session lifetime seconds']
+    if 'action lifetime' in daconfig:
+        try:
+            daconfig['action lifetime'] = float(daconfig['action lifetime'])
+            assert 0 < daconfig['action lifetime'] < 24 * 365 * 100
+        except:
+            config_error("Invalid action lifetime. The action lifetime must be a number of hours.")
+            del daconfig['action lifetime']
     if 'pagination limit' in daconfig:
         try:
             assert isinstance(daconfig['pagination limit'], int)

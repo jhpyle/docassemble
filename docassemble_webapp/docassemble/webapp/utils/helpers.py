@@ -63,6 +63,7 @@ from docassemble.base.functions import (
     url_of,
     modify_i_argument,
     indent,
+    action_is_restricted,
     url_action,
     pickleable_objects,
     safeyaml,
@@ -3298,7 +3299,54 @@ def json64unquote(text):
         return {}
 
 
-def tidy_action(action):
+def tidy_action(action, trusted=False):
+    """Validate an action and convert it into the action that should be run.
+
+    A ``_da_pre`` action is replaced by the action that the server stored in
+    Redis. Other actions beginning with ``_da_``, and the ``need`` action, are
+    rejected unless trusted is True, except that ``_da_priority_action`` is
+    accepted if the action inside of it is accepted. Returns an empty
+    dictionary if the action is not acceptable."""
+    result = tidy_action_format(action)
+    if 'action' not in result:
+        return result
+    if result['action'] == '_da_pre':
+        return stashed_action(result.get('arguments', {}).get('code', None))
+    if result['action'] == '_da_priority_action' and '_action' in result.get('arguments', {}):
+        inner = {'action': result['arguments']['_action'], 'arguments': result['arguments'].get('_arguments', {})}
+        if inner['action'] == '_da_priority_action' and not trusted:
+            logmessage("tidy_action: rejected a nested priority action")
+            return {}
+        inner = tidy_action(inner, trusted=trusted)
+        if 'action' not in inner:
+            return {}
+        if inner['action'] == '_da_priority_action':
+            return inner
+        return {'action': '_da_priority_action', 'arguments': {'_action': inner['action'], '_arguments': inner.get('arguments', {})}}
+    if action_is_restricted(result['action']) and not trusted:
+        logmessage("tidy_action: rejected the action " + repr(result['action']))
+        return {}
+    return result
+
+
+def stashed_action(code):
+    """Return the action that stash_action() stored in Redis, or an empty dictionary."""
+    if not isinstance(code, str):
+        return {}
+    data = r.get('da:action_pre:' + code)
+    if data is None:
+        logmessage("stashed_action: the action was not found; it may have expired")
+        return {}
+    try:
+        result = tidy_action_format(json.loads(data.decode()))
+    except ValueError:
+        return {}
+    if 'action' not in result or 'arguments' not in result or result['action'] == '_da_pre':
+        return {}
+    return result
+
+
+def tidy_action_format(action):
     result = {}
     if not isinstance(action, dict):
         return result

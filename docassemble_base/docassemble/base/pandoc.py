@@ -325,6 +325,8 @@ class MyPandoc:
                 subprocess_arguments.extend([f'--reference-doc={self.reference_file}'])
         if self.output_format in ('pdf', 'tex'):
             subprocess_arguments.extend(['--from=markdown+raw_tex-latex_macros'])
+            if not PANDOC_OLD:
+                subprocess_arguments.extend([f"--lua-filter={standard_template_filename('restore-punctuation.lua')}"])
         subprocess_arguments.extend(['-s', '-o', temp_outfile.name])
         subprocess_arguments.extend([temp_file.name])
         subprocess_arguments.extend(self.arguments)

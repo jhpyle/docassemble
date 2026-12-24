@@ -32,6 +32,7 @@ from docassemble.webapp.utils.helpers import (
     true_or_false,
     current_info,
     safeid,
+    tidy_action,
 )
 from docassemble.webapp.utils.hooks import url_for
 from docassemble.webapp.utils.logger import logmessage
@@ -304,6 +305,23 @@ def api_session_action():
     post_data = request.get_json(silent=True)
     if post_data is None:
         post_data = request.form.copy()
+    if post_data.get('action', None) is not None:
+        arguments = post_data.get('arguments', None)
+        if arguments is None:
+            arguments = {}
+        elif not isinstance(arguments, dict):
+            try:
+                arguments = json.loads(arguments)
+            except:
+                return jsonify_with_status("Malformed arguments.", 400)
+            if not isinstance(arguments, dict):
+                return jsonify_with_status("Arguments data is not a dict.", 400)
+        # run_action_in_session() is also called by interviews, which are trusted, so the action is checked here.
+        action = tidy_action({'action': post_data['action'], 'arguments': arguments}, trusted=current_user.has_role('admin', 'developer'))
+        if 'action' not in action:
+            return jsonify_with_status("Invalid action.", 400)
+        post_data['action'] = action['action']
+        post_data['arguments'] = action.get('arguments', {})
     result = run_action_in_session(post_data)
     if not isinstance(result, dict):
         return result

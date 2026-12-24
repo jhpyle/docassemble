@@ -32,6 +32,7 @@ from docassemble_textstat.textstat import textstat
 from docassemble.base.error import DAError, DAValidationError
 from docassemble.base.filter.html import markdown_to_html
 from docassemble.base.functions import (
+    check_action_target,
     custom_types,
     get_message_log,
     dict_as_json,
@@ -180,14 +181,46 @@ from .helpers import (
 from .user_dict import fetch_user_dict, fetch_previous_user_dict
 from .config import main_page_parts, INDEX_PATH, HTML_INDEX_PATH
 
+# Characters that Markdown would interpret are replaced with
+# similar-looking Unicode characters, so that the text looks about the
+# same but is not processed as Markdown: a mathematical operator where
+# one is available (e.g., U+2217 for "*"), and otherwise the full-width
+# equivalent (e.g., U+FF03 for "#"). The PDF conversion changes these
+# back to ASCII (see restore-punctuation.lua in docassemble.base), so
+# any character added here must be added there too.
+_md_fullwidth_table = {code: code + 0xFEE0 for code in range(0x21, 0x7F) if not chr(code).isalnum()}
+_md_fullwidth_table.update({ord('*'): 0x2217, ord('-'): 0x2212, ord('|'): 0x2223, ord(':'): 0x2236, ord('~'): 0x223C})
+
+
+def _md_fullwidth(text):
+    return text.translate(_md_fullwidth_table)
+
+
+def _md_fullwidth_match(match):
+    return _md_fullwidth(match.group(0))
+
+
+def _md_fullwidth_after_prefix(match):
+    return match.group(1) + _md_fullwidth(match.group(2))
+
+
+def _md_fullwidth_enclosing(match):
+    return _md_fullwidth(match.group(1)) + match.group(2) + _md_fullwidth(match.group(3))
+
+
+def _md_fullwidth_enclosing_after_prefix(match):
+    return match.group(1) + _md_fullwidth(match.group(2)) + match.group(3) + _md_fullwidth(match.group(4))
+
+
 _md_paragraph_break = re.compile(r'(\n[ \t]*\n)')
 # Delimiter runs for inline code, emphasis, and strikethrough
 _md_delimiter_run = re.compile(r'`+|\*+|_+|~{2,}')
-_md_braces = re.compile(r'\{([^{}]*)\}')
-# Links, images, footnotes, and reference definitions: remove the "]"
+_md_braces = re.compile(r'(\{)([^{}]*)(\})')
+# Links, images, footnotes, and reference definitions
+_md_link_brackets = re.compile(r'(\[)([^\[\]\n]*)(\])(?=[ \t]?[\[(])')
 _md_link = re.compile(r'\](?=[ \t]?[\[(])')
-_md_ref_definition = re.compile(r'^([ \t]*\[[^\]]*)\](?=:)', flags=re.MULTILINE)
-# Sensitive docassemble markup: remove the "[". Markup that accepts
+_md_ref_definition = re.compile(r'^([ \t]*)(\[)([^\]]*)(\])(?=:)', flags=re.MULTILINE)
+# Sensitive docassemble markup: replace the "[". Markup that accepts
 # options is matched even without a "]", because a "]" might follow in
 # the text into which the input is inserted. It is also matched at the
 # end of a line or of the text, where a trailing space is stripped but
@@ -202,22 +235,24 @@ _md_da_tag = re.compile(
     r'|START_INDENTATION|STOP_INDENTATION|NO_EMOJIS)\])'
 )
 _md_html_open = re.compile(r'<(?=[A-Za-z/!?]|[^<> !]+@[^@<> ]+>)')
-_md_entity = re.compile(r'&(?=#?[A-Za-z0-9]+;)')
-# Trailing whitespace (two spaces make a hard line break)
+_md_entity = re.compile(r'&(?=#[0-9]|#[xX][0-9a-fA-F]|[A-Za-z0-9]+;)')
+# Whitespace is removed rather than replaced: trailing whitespace (two
+# spaces make a hard line break) and indentation that would make a
+# code block
 _md_trailing_space = re.compile(r'[ \t]+$', flags=re.MULTILINE)
-# Block constructs at the start of a line
 _md_indent = re.compile(r'^(?: {4,}|[ ]*\t)[ \t]*', flags=re.MULTILINE)
-_md_heading = re.compile(r'^([ ]{0,3})#+', flags=re.MULTILINE)
-_md_blockquote = re.compile(r'^([ ]{0,3})>+', flags=re.MULTILINE)
-_md_bullet = re.compile(r'^([ ]{0,3})[-*+](?=[ \t]|$)', flags=re.MULTILINE)
-_md_ordered = re.compile(r'^([ ]{0,3}\d+)[.)](?=[ \t]|$)', flags=re.MULTILINE)
-_md_definition = re.compile(r'^([ ]{0,3})[:~](?=[ \t])', flags=re.MULTILINE)
-_md_fence = re.compile(r'^([ ]{0,3})(?:`{3,}|~{3,})', flags=re.MULTILINE)
+# Block constructs at the start of a line
+_md_heading = re.compile(r'^([ ]{0,3})(#+)', flags=re.MULTILINE)
+_md_blockquote = re.compile(r'^([ ]{0,3})(>+)', flags=re.MULTILINE)
+_md_bullet = re.compile(r'^([ ]{0,3})([-*+])(?=[ \t]|$)', flags=re.MULTILINE)
+_md_ordered = re.compile(r'^([ ]{0,3}\d+)([.)])(?=[ \t]|$)', flags=re.MULTILINE)
+_md_definition = re.compile(r'^([ ]{0,3})([:~])(?=[ \t])', flags=re.MULTILINE)
+_md_fence = re.compile(r'^([ ]{0,3})(`{3,}|~{3,})', flags=re.MULTILINE)
 _md_rule_line = re.compile(r'^[-=:|+*_ \t]*[-=:|+*_][-=:|+*_ \t]*$', flags=re.MULTILINE)
 
 
-def _md_remove_delimiter_pairs(paragraph):
-    """Remove delimiter runs that could pair up into a code span,
+def _md_replace_delimiter_pairs(paragraph):
+    """Replace delimiter runs that could pair up into a code span,
     emphasis, or strikethrough. A run of * or _ surrounded by
     whitespace, and a run of _ between letters or digits, cannot open
     or close emphasis, so it is left alone, as is a run without a
@@ -235,24 +270,25 @@ def _md_remove_delimiter_pairs(paragraph):
             if char == '_' and before.isalnum() and after.isalnum():
                 continue
         candidates.setdefault(char, []).append(m.span())
-    to_remove = []
+    to_replace = []
     for spans in candidates.values():
-        to_remove.extend(spans[:len(spans) - len(spans) % 2])
-    for start, end in sorted(to_remove, reverse=True):
-        paragraph = paragraph[:start] + paragraph[end:]
+        to_replace.extend(spans[:len(spans) - len(spans) % 2])
+    for start, end in sorted(to_replace, reverse=True):
+        paragraph = paragraph[:start] + _md_fullwidth(paragraph[start:end]) + paragraph[end:]
     return paragraph
 
 
 def sanitize_markdown(text):
-    """Remove Markdown (and docassemble markup) constructs from user
+    """Neutralize Markdown (and docassemble markup) constructs in user
     input so that the text can be safely inserted into content that
     will later be converted from Markdown.
 
     Only characters that would actually cause the text to render
-    differently are removed. For example, ``[foo](bar)`` becomes
-    ``[foo(bar)``, ``*foo*`` becomes ``foo``, and ``* foo`` at the
-    start of a line becomes `` foo``, but ``*foo``, ``2 * 3``,
-    ``[sic]``, and ``single_parent`` are left alone.
+    differently are changed, and they are replaced with full-width
+    equivalents that look similar. For example, ``*foo*`` becomes
+    ``∗foo∗`` and ``# foo`` at the start of a line becomes
+    ``＃ foo``, but ``*foo``, ``2 * 3``, ``[sic]``, and
+    ``single_parent`` are left alone.
 
     """
     if not isinstance(text, str):
@@ -260,21 +296,22 @@ def sanitize_markdown(text):
     while True:
         orig = text
         text = _md_trailing_space.sub('', text)
-        text = ''.join(part if i % 2 else _md_remove_delimiter_pairs(part) for i, part in enumerate(_md_paragraph_break.split(text)))
-        text = _md_braces.sub(r'\1', text)
-        text = _md_link.sub('', text)
-        text = _md_ref_definition.sub(r'\1', text)
-        text = _md_da_tag.sub('', text)
-        text = _md_html_open.sub('', text)
-        text = _md_entity.sub('', text)
+        text = ''.join(part if i % 2 else _md_replace_delimiter_pairs(part) for i, part in enumerate(_md_paragraph_break.split(text)))
+        text = _md_braces.sub(_md_fullwidth_enclosing, text)
+        text = _md_link_brackets.sub(_md_fullwidth_enclosing, text)
+        text = _md_link.sub(_md_fullwidth_match, text)
+        text = _md_ref_definition.sub(_md_fullwidth_enclosing_after_prefix, text)
+        text = _md_da_tag.sub(_md_fullwidth_match, text)
+        text = _md_html_open.sub(_md_fullwidth_match, text)
+        text = _md_entity.sub(_md_fullwidth_match, text)
         text = _md_indent.sub('', text)
-        text = _md_heading.sub(r'\1', text)
-        text = _md_blockquote.sub(r'\1', text)
-        text = _md_bullet.sub(r'\1', text)
-        text = _md_ordered.sub(r'\1', text)
-        text = _md_definition.sub(r'\1', text)
-        text = _md_fence.sub(r'\1', text)
-        text = _md_rule_line.sub('', text)
+        text = _md_heading.sub(_md_fullwidth_after_prefix, text)
+        text = _md_blockquote.sub(_md_fullwidth_after_prefix, text)
+        text = _md_bullet.sub(_md_fullwidth_after_prefix, text)
+        text = _md_ordered.sub(_md_fullwidth_after_prefix, text)
+        text = _md_definition.sub(_md_fullwidth_after_prefix, text)
+        text = _md_fence.sub(_md_fullwidth_after_prefix, text)
+        text = _md_rule_line.sub(_md_fullwidth_match, text)
         if text == orig:
             return text
 
@@ -336,6 +373,9 @@ def checkin():
             read_only = true_or_false(request.form.get('read_only', False))
             if form_parameters is not None:
                 parameters = json.loads(form_parameters)
+            action_to_do = tidy_action({'action': do_action, 'arguments': parameters})
+            if 'action' not in action_to_do:
+                return jsonify_with_cache(success=False)
             # logmessage("Action was " + str(do_action) + " and parameters were " + repr(parameters))
             if read_only:
                 this_thread.misc['save_status'] = SS_IGNORE
@@ -349,7 +389,7 @@ def checkin():
             interview_status.checkin = True
             with user_dict_context(user_dict):
                 interview.assemble(user_dict, interview_status=interview_status)
-                interview_status.current_info.update({'action': do_action, 'arguments': parameters})
+                interview_status.current_info.update({'action': action_to_do['action'], 'arguments': action_to_do.get('arguments', {})})
                 interview.assemble(user_dict, interview_status=interview_status)
             if interview_status.question.question_type == "backgroundresponse":
                 the_response = interview_status.question.backgroundresponse
@@ -669,7 +709,7 @@ def index(action_argument=None, refer=None):
         action = tidy_action(json64unquote(request.args['action']))
         no_defs = True
     elif action_argument:
-        action = tidy_action(action_argument)
+        action = tidy_action(action_argument, trusted=True)  # this comes from the interview, not the browser
         no_defs = False
     else:
         no_defs = False
@@ -1215,6 +1255,7 @@ def index(action_argument=None, refer=None):
                 exec(initial_string, user_dict)
             except BaseException as err_mess:
                 error_messages.append(("error", "Error: " + str(err_mess)))
+            check_form_target(file_field, user_dict)
             file_field_tr = sub_indices(file_field, user_dict)
             if '_success' in post_data and post_data['_success']:
                 the_image = base64.b64decode(re.search(r'base64,(.*)', post_data['_the_image']).group(1) + '==')
@@ -1296,6 +1337,7 @@ def index(action_argument=None, refer=None):
             if illegal_variable_name(objname):
                 error_messages.append(("error", "Error: Invalid key " + objname))
                 break
+            check_form_target(objname, user_dict)
             try:
                 eval(objname, user_dict)
             except:
@@ -1361,6 +1403,7 @@ def index(action_argument=None, refer=None):
             if illegal_variable_name(whole_key) or illegal_variable_name(core_key_name) or illegal_variable_name(key):
                 error_messages.append(("error", "Error: Invalid key " + whole_key))
                 break
+            check_form_target(whole_key, user_dict)
             if whole_key in user_dict:
                 it_exists = True
             else:
@@ -1428,6 +1471,7 @@ def index(action_argument=None, refer=None):
         if illegal_variable_name(key):
             error_messages.append(("error", "Error: Invalid key " + key))
             break
+        check_form_target(key, user_dict)
         do_append = False
         do_opposite = False
         is_ml = False
@@ -1857,6 +1901,7 @@ def index(action_argument=None, refer=None):
             if illegal_variable_name(key):
                 logmessage("Received illegal variable name " + str(key))
                 continue
+            check_form_target(key, user_dict)
             if empty_fields[orig_key] in ('object_multiselect', 'object_checkboxes'):
                 ensure_object_exists(sub_indices(key, user_dict), empty_fields[orig_key], user_dict)
                 exec(key + '.clear()', user_dict)
@@ -1987,6 +2032,7 @@ def index(action_argument=None, refer=None):
                             if illegal_variable_name(file_field):
                                 error_messages.append(("error", "Error: Invalid character in file_field: " + str(file_field)))
                                 break
+                            check_form_target(file_field, user_dict)
                             file_field_tr = sub_indices(file_field, user_dict)
                             if len(files_to_process) > 0:
                                 elements = []
@@ -2038,6 +2084,7 @@ def index(action_argument=None, refer=None):
                         if illegal_variable_name(file_field):
                             error_messages.append(("error", "Error: Invalid character in file_field: " + str(file_field)))
                             break
+                        check_form_target(file_field, user_dict)
                         the_string = file_field + " = None"
                         key_to_orig_key[file_field] = orig_file_field
                         process_set_variable(file_field, user_dict, vars_set, old_values)
@@ -2130,6 +2177,7 @@ def index(action_argument=None, refer=None):
                             if illegal_variable_name(file_field):
                                 error_messages.append(("error", "Error: Invalid character in file_field: " + str(file_field)))
                                 break
+                            check_form_target(file_field, user_dict)
                             file_field_tr = sub_indices(file_field, user_dict)
                             if len(files_to_process) > 0:
                                 elements = []
@@ -2179,6 +2227,7 @@ def index(action_argument=None, refer=None):
                         if illegal_variable_name(file_field):
                             error_messages.append(("error", "Error: Invalid character in file_field: " + str(file_field)))
                             break
+                        check_form_target(file_field, user_dict)
                         the_string = file_field + " = None"
                         process_set_variable(file_field, user_dict, vars_set, old_values)
                         try:
@@ -3213,6 +3262,20 @@ def add_action_to_stack(interview_status, user_dict, action, arguments):
     if len(user_dict['_internal']['event_stack'][unique_id]) > 0 and user_dict['_internal']['event_stack'][unique_id][0]['action'] == action and user_dict['_internal']['event_stack'][unique_id][0]['arguments'] == arguments:
         user_dict['_internal']['event_stack'][unique_id].pop(0)
     user_dict['_internal']['event_stack'][unique_id].insert(0, {'action': action, 'arguments': arguments})
+
+
+def check_form_target(var, user_dict):
+    """When the browser is allowed to choose variable names, raise a DAError
+    if the name refers to something other than an interview answer. If
+    'restrict input variables' is enabled, names have already been
+    compared with the fields of the current question."""
+    if STRICT_MODE:
+        return
+    try:
+        check_action_target(var, user_dict)
+    except (NameError, AttributeError, LookupError, TypeError):
+        # Part of the path is undefined; the assignment will report the error.
+        pass
 
 
 def sub_indices(the_var, the_user_dict):

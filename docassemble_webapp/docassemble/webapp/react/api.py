@@ -340,6 +340,8 @@ def api_interview():
     obtain_lock(session_id, yaml_filename)
     if request.method == 'POST' and command == 'action':
         action = post_data.get('action', None)
+        if action is not None:
+            action = tidy_action(action)
     if action is not None:
         if not isinstance(action, dict) or 'action' not in action or 'arguments' not in action:
             release_lock(session_id, yaml_filename)
