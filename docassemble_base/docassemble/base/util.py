@@ -14349,6 +14349,15 @@ def ocr_page(indexno, doc=None, lang=None, pdf_to_ppm='pdf_to_ppm', ocr_resoluti
     else:
         the_file = path
     file_to_read = tempfile.NamedTemporaryFile(prefix="datemp")
+    ocr_dpi = str(ocr_resolution)
+    if doc.extension == 'pdf':
+        with Image.open(the_file) as image:
+            # -scale-to is a pixel length. Poppler records the rendered page's DPI in the PNG.
+            density = image.info.get('dpi')
+            if density and 70 <= density[0] <= 2400:
+                ocr_dpi = str(round(density[0]))
+            else:
+                ocr_dpi = str(round(float(get_config("ocr dpi") or 300)))
     if pdf and preserve_color:
         shutil.copyfile(the_file, file_to_read.name)
     else:
@@ -14364,7 +14373,7 @@ def ocr_page(indexno, doc=None, lang=None, pdf_to_ppm='pdf_to_ppm', ocr_resoluti
     file_to_read.seek(0)
     if pdf:
         outfile = doc._pdf_page_path(page)
-        params = [TESSERACT_PATH, 'stdin', re.sub(r'\.pdf$', '', outfile), '-l', str(lang), '--psm', str(psm), '--dpi', str(ocr_resolution), 'pdf']
+        params = [TESSERACT_PATH, 'stdin', re.sub(r'\.pdf$', '', outfile), '-l', str(lang), '--psm', str(psm), '--dpi', ocr_dpi, 'pdf']
         logmessage("ocr_page: piping to command " + " ".join(params))
         if TESSERACT_MODE == LOCAL:
             try:
@@ -14383,7 +14392,7 @@ def ocr_page(indexno, doc=None, lang=None, pdf_to_ppm='pdf_to_ppm', ocr_resoluti
         logmessage("ocr_page finished with pdf page " + str(page))
         doc.commit()
         return {'indexno': indexno, 'page': page, 'doc': doc}
-    params = [TESSERACT_PATH, 'stdin', 'stdout', '-l', str(lang), '--psm', str(psm), '--dpi', str(ocr_resolution)]
+    params = [TESSERACT_PATH, 'stdin', 'stdout', '-l', str(lang), '--psm', str(psm), '--dpi', ocr_dpi]
     logmessage("ocr_page: piping to command " + " ".join(params))
     if TESSERACT_MODE == LOCAL:
         try:
