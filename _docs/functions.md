@@ -1407,6 +1407,14 @@ access credentials stored in a cookie in the browser. If a user is not
 logged in, these credentials are tied to the user's session in their
 browser.
 
+The URL returned by `url_action()` stops working after a period of
+time, which is 24 hours by default. If the user visits the URL after
+that, the interview will load, but the action will not run. A new URL
+is created each time the screen is loaded, so this usually only
+matters if you save the URL and use it later. The period of time can
+be changed with the [`action lifetime`] directive in the
+[Configuration].
+
 See [`interview_url_action()`] and [scheduled tasks] for information
 about triggering actions externally.
 
@@ -1599,6 +1607,26 @@ special meaning:
   indicated by `interview_url_action()`. For more information about
   the meaning of `_forget_prior`, see the documentation for the
   [`url_action()`] function.
+* `temporary`: if you set `temporary` to a number of hours, then a
+  shorter URL will be returned that expires after that number of hours.
+  If you set `temporary` to `True`, the URL will expire after 24 hours.
+* `once_temporary`: this is like `temporary`, except that the URL can
+  only be used one time.
+
+The action in the URL expires after 24 hours by default. If someone
+visits the URL after that, the interview will load, but the action
+will not run. If you are going to send the URL to someone who might not
+use it right away, use the `temporary` parameter to specify how long
+the URL should work. For example, this URL will work for 90 days:
+
+{% highlight python %}
+interview_url_action('request_signature', temporary=24*90)
+{% endhighlight %}
+
+If `temporary` or `once_temporary` is longer than 24 hours, the action
+will last as long as the URL does. You can change the default of 24
+hours for the whole server with the [`action lifetime`] directive in
+the [Configuration].
 
 ## <a name="interview_url_action_as_qr"></a>interview_url_action_as_qr()
 
@@ -1899,6 +1927,10 @@ result in the asking of certain [`question`]s when the user visits it.
 
 For more information on how these data structures work, see the
 subsection on [customizing the display of `review` options].
+
+Like the URLs returned by [`url_action()`], the URLs returned by
+`url_ask()` stop working after the [`action lifetime`], which is 24
+hours by default.
 
 ## <a name="action_button_html"></a>action_button_html()
 
@@ -8697,6 +8729,7 @@ Note that you should only attach a `daPageLoad` listener from a
 [`title_case()`]: #title_case
 [`track_location`]:  {{ site.baseurl }}/docs/special.html#track_location
 [`url_action()`]: #url_action
+[`action lifetime`]: {{ site.baseurl }}/docs/config.html#action lifetime
 [`url_ask()`]: #url_ask
 [`words`]: {{ site.baseurl }}/docs/config.html#words
 [action]: #url_action

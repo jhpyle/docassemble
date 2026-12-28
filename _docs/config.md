@@ -3588,6 +3588,35 @@ For example, to expire a session after 24 hours, include:
 session lifetime seconds: 86400
 {% endhighlight %}
 
+## <a name="action lifetime"></a>Lifetime of action links
+
+The URLs created by [`url_action()`], [`interview_url_action()`], and
+[`url_ask()`] do not contain the action itself. They contain a code
+that refers to an action that is stored in [Redis]. By default, the
+stored action expires 24 hours after the URL was created. To set this
+period to a different amount, set `action lifetime` to a number of
+hours.
+
+For example, to allow action links to work for a week, include:
+
+{% highlight yaml %}
+action lifetime: 168
+{% endhighlight %}
+
+The number does not need to be a whole number; `0.5` means 30 minutes.
+
+If a user visits a URL after the action has expired, the interview
+will load, but the action will not run.
+
+If your interviews send action links to people by e-mail or text
+message, make sure that the links will last long enough. Instead of
+increasing the `action lifetime` for the whole server, you can use the
+`temporary` parameter of [`interview_url_action()`] to make a
+particular link last longer.
+
+Increasing the `action lifetime` increases the amount of memory that
+[Redis] uses.
+
 ## <a name="checkin interval"></a>Polling frequency
 
 By default, the user interface polls the server every six seconds to
@@ -7061,6 +7090,8 @@ and Facebook API keys.
 [`hidden`]: {{ site.baseurl }}/docs/initial.html#hidden
 [`action_button_html()`]: {{ site.baseurl }}/docs/functions.html#action_button_html
 [`url_action()`]: {{ site.baseurl }}/docs/functions.html#url_action
+[`interview_url_action()`]: {{ site.baseurl }}/docs/functions.html#interview_url_action
+[`url_ask()`]: {{ site.baseurl }}/docs/functions.html#url_ask
 [`menu_items`]: {{ site.baseurl }}/docs/special.html#menu_items
 [`S3BUCKET`]: {{ site.baseurl }}/docs/docker.html#S3BUCKET
 [`S3REGION`]: {{ site.baseurl }}/docs/docker.html#S3BUCKET

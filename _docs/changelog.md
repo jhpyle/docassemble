@@ -3,6 +3,33 @@ layout: docs
 title: Change Log
 short_title: Change Log
 ---
+## [1.10.26](https://github.com/jhpyle/docassemble/releases/tag/v1.10.26) - 2026-12-28
+
+
+### Fixed
+
+- Fix to fully implement the change in 1.10.25 regarding actions.
+
+## [1.10.25](https://github.com/jhpyle/docassemble/releases/tag/v1.10.25) - 2026-12-24
+
+
+### Added
+
+- The `action lifetime` Configuration directive, which is a number of
+  hours. The default is 24.
+
+
+### Changed
+
+- The Markdown sanitizer now tries to preserve user input by
+  substituting Unicode that looks like the original but will not be
+  processed as Markdown.
+- The URLs returned by `url_action()` and `interview_url_action()` now
+  refer to an action stored in Redis, and they stop working after the
+  `action lifetime`. If `temporary` or `once_temporary` is used and is
+  longer than the `action lifetime`, the action lasts as long as the
+  URL does.
+
 ## [1.10.24](https://github.com/jhpyle/docassemble/releases/tag/v1.10.24) - 2026-12-23
 
 
