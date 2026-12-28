@@ -77,6 +77,7 @@ from .functions import (
     RawValue,
     action_is_restricted,
     altyaml,
+    check_action_target,
     custom_types,
     get_action_stack,
     get_config,
@@ -9609,7 +9610,13 @@ class Interview:
                     if 'action' in this_thread.current_info and this_thread.current_info['action'] == orig_missing_variable:
                         del this_thread.current_info['action']
                     return {'type': 'continue', 'sought': orig_missing_variable, 'orig_sought': orig_missing_variable}
-                if self.options.get('use catchall', False) and not orig_missing_variable.endswith('.value'):
+                can_use_catchall = self.options.get('use catchall', False) and not orig_missing_variable.endswith('.value')
+                if can_use_catchall:
+                    try:
+                        check_action_target(orig_missing_variable, user_dict)
+                    except DAError:
+                        can_use_catchall = False
+                if can_use_catchall:
                     the_string = "from docassemble.base.util import DACatchAll"
                     exec(the_string, user_dict)
                     the_string = orig_missing_variable + ' = DACatchAll(' + repr(orig_missing_variable) + ')'

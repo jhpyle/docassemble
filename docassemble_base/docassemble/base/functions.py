@@ -4114,6 +4114,18 @@ def _undefine_internal_old(*pargs, invalidate=False):  # pylint: disable=redefin
     if len(vars_to_delete) == 0:
         return
     the_user_dict = get_current_user_dict()
+    if the_user_dict is None:
+        return
+    allowed_vars = []
+    for var in vars_to_delete:
+        try:
+            if action_target_exists(var, the_user_dict):
+                allowed_vars.append(var)
+        except DAError:
+            raise
+        except:
+            pass
+    vars_to_delete = allowed_vars
     this_thread.probing = True
     if invalidate:
         for var in vars_to_delete:
@@ -4251,6 +4263,7 @@ def set_variables(variables, process_objects=False):
     for var, val in variables.items():
         if not isinstance(var, str) or illegal_variable_name(var):
             raise DAError("set_variables: invalid variable name")
+        check_action_target(var, user_dict)
         exec(var + " = None", user_dict)
         user_dict['__define_val'] = val
         exec(var + " = __define_val", user_dict)
@@ -4277,6 +4290,7 @@ def define(var, val):
     user_dict = get_current_user_dict()
     if user_dict is None:
         raise DAError("define: could not find interview answers")
+    check_action_target(var, user_dict)
     user_dict['__define_val'] = val
     try:
         exec(var + " = __define_val", user_dict)
@@ -4687,8 +4701,8 @@ PROTECTED_ATTRIBUTES = ('instanceName', 'has_nonrandom_instance_name')
 
 
 def check_action_target(var, user_dict):
-    """Raise a DAError if a variable name supplied by the browser refers to
-    something other than an interview answer.
+    """Raise a DAError if a variable name that will be assigned or deleted
+    refers to something other than an interview answer.
 
     illegal_variable_name() only looks at the syntax of a name. A
     syntactically clean name can still lead to a module, a class, or

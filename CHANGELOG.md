@@ -1,5 +1,11 @@
 # Change Log
 
+## [1.10.26] - 2026-12-28
+
+### Fixed
+
+- Fix to fully implement the change in 1.10.25 regarding actions.
+
 ## [1.10.25] - 2026-12-24
 
 ### Added

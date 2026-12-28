@@ -128,5 +128,5 @@ code: |
           define(variable_name, True)
         else:
           define(variable_name, False)
-      else:
+      elif variable_name in ('user.name.first', 'user.name.last', 'user.address.address', 'user.address.unit', 'user.address.city', 'user.address.state', 'user.address.zip', 'favorite_fruit', 'favorite_vegetable', 'favorite_legume', 'favorite_root_vegetable', 'favorite_mushroom'):
         define(variable_name, variable_value)
