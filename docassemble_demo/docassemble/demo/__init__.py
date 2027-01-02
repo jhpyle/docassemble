@@ -1,2 +1,2 @@
 # do not pre-load
-__version__ = "1.10.26"
+__version__ = "1.10.27"
