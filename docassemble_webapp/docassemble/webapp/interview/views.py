@@ -70,7 +70,6 @@ from docassemble.webapp.config import (
     PREVENT_DEMO,
     REQUIRE_IDEMPOTENT,
     SHOW_LOGIN,
-    STRICT_MODE,
     TTS_ENABLED,
     analytics_configured,
     audio_mimetype_table,
@@ -940,11 +939,10 @@ def index(action_argument=None, refer=None):
     old_user_dict = None
     if '_back_one' in post_data and steps > 1:
         ok_to_go_back = True
-        if STRICT_MODE:
-            with user_dict_context(user_dict):
-                interview.assemble(user_dict, interview_status=interview_status)
-            if not interview_status.extras['can_go_back']:
-                ok_to_go_back = False
+        with user_dict_context(user_dict):
+            interview.assemble(user_dict, interview_status=interview_status)
+        if not interview_status.extras['can_go_back']:
+            ok_to_go_back = False
         if ok_to_go_back:
             action = None
             the_current_info = current_info(yaml=yaml_filename, req=request, action=action, location=the_location, interface=the_interface, session_info=session_info, secret=secret, device_id=device_id)
@@ -1009,28 +1007,6 @@ def index(action_argument=None, refer=None):
         except:
             logmessage("index: error where kv_key is " + str(kv_key) + " and kv_var is " + str(kv_var))
     list_collect_list = None
-    if not STRICT_MODE:
-        if '_list_collect_list' in post_data:
-            the_list = json.loads(myb64unquote(post_data['_list_collect_list']))
-            if not illegal_variable_name(the_list):
-                list_collect_list = the_list
-                exec(list_collect_list + '._allow_appending()', user_dict)
-        if '_checkboxes' in post_data:
-            checkbox_fields = json.loads(myb64unquote(post_data['_checkboxes']))  # post_data['_checkboxes'].split(",")
-            for checkbox_field, checkbox_value in checkbox_fields.items():
-                if checkbox_field in visible_fields and checkbox_field not in post_data and not (checkbox_field in numbered_fields and numbered_fields[checkbox_field] in post_data):
-                    post_data.add(checkbox_field, checkbox_value)
-        if '_empties' in post_data:
-            empty_fields = json.loads(myb64unquote(post_data['_empties']))
-            for empty_field in empty_fields:
-                if empty_field not in post_data:
-                    post_data.add(empty_field, 'None')
-        else:
-            empty_fields = {}
-        if '_ml_info' in post_data:
-            ml_info = json.loads(myb64unquote(post_data['_ml_info']))
-        else:
-            ml_info = {}
     something_changed = False
     if '_tracker' in post_data and re.search(r'^-?[0-9]+$', post_data['_tracker']) and user_dict['_internal']['tracker'] != int(post_data['_tracker']):
         if user_dict['_internal']['tracker'] > int(post_data['_tracker']):
@@ -1042,12 +1018,6 @@ def index(action_argument=None, refer=None):
         interview_status.tracker = user_dict['_internal']['tracker']
     should_assemble = False
     known_datatypes = {}
-    if not STRICT_MODE:
-        if '_datatypes' in post_data:
-            known_datatypes = json.loads(myb64unquote(post_data['_datatypes']))
-            for data_type in known_datatypes.values():
-                if data_type.startswith('object') or data_type in ('integer', 'float', 'currency', 'number'):
-                    should_assemble = True
     if not should_assemble:
         for key in post_data:
             if key.startswith('_') or key in ('csrf_token', 'ajax', 'json', 'informed'):
@@ -1087,11 +1057,11 @@ def index(action_argument=None, refer=None):
         should_assemble = True
     error_messages = []
     already_assembled = False
-    if (STRICT_MODE and not disregard_input) or should_assemble or something_changed:
+    if (not disregard_input) or should_assemble or something_changed:
         with user_dict_context(user_dict):
             interview.assemble(user_dict, interview_status=interview_status)
         already_assembled = True
-        if STRICT_MODE and ('_question_name' not in post_data or post_data['_question_name'] != interview_status.question.name):
+        if ('_question_name' not in post_data or post_data['_question_name'] != interview_status.question.name):
             if refresh_or_continue(interview, post_data) is False and action is None and len([key for key in post_data if not (key.startswith('_') or key in ('csrf_token', 'ajax', 'json', 'informed'))]) > 0:
                 error_messages.append(("success", word("Input not processed.  Please try again.")))
             post_data = {}
@@ -1102,7 +1072,7 @@ def index(action_argument=None, refer=None):
                 error_messages.append(("success", word("Input not processed because the question changed.  Please continue.")))
                 post_data = {}
                 disregard_input = True
-    if STRICT_MODE and not disregard_input:
+    if not disregard_input:
         with user_dict_context(user_dict):
             field_info = interview_status.get_field_info()
             known_datatypes = field_info['datatypes']
@@ -1139,8 +1109,7 @@ def index(action_argument=None, refer=None):
         field_list = []
         list_collect_mappings = {}
         iterator_variable = None
-        if STRICT_MODE:
-            empty_fields = []
+        empty_fields = []
         authorized_fields = set()
     changed = False
     if '_null_question' in post_data or all_invisible:
@@ -1238,11 +1207,8 @@ def index(action_argument=None, refer=None):
             if response_wrapper:
                 response_wrapper(response)
             return response
-    if '_the_image' in post_data and (STRICT_MODE is False or interview_status.question.question_type == 'signature'):
-        if STRICT_MODE:
-            file_field = from_safeid(field_info['signature_saveas'])
-        else:
-            file_field = from_safeid(post_data['_save_as'])
+    if '_the_image' in post_data and interview_status.question.question_type == 'signature':
+        file_field = from_safeid(field_info['signature_saveas'])
         if illegal_variable_name(file_field):
             error_messages.append(("error", "Error: Invalid character in file_field: " + str(file_field)))
         else:
@@ -1255,7 +1221,6 @@ def index(action_argument=None, refer=None):
                 exec(initial_string, user_dict)
             except BaseException as err_mess:
                 error_messages.append(("error", "Error: " + str(err_mess)))
-            check_form_target(file_field, user_dict)
             file_field_tr = sub_indices(file_field, user_dict)
             if '_success' in post_data and post_data['_success']:
                 the_image = base64.b64decode(re.search(r'base64,(.*)', post_data['_the_image']).group(1) + '==')
@@ -1331,13 +1296,12 @@ def index(action_argument=None, refer=None):
                         full_key = safeid(the_key)
                         post_data[full_key] = post_data[orig_key]
         if key.endswith('.gathered'):
-            if STRICT_MODE and key not in authorized_fields:
+            if key not in authorized_fields:
                 raise DAError("The variable " + repr(key) + " was not in the allowed fields, which were " + repr(authorized_fields))
             objname = re.sub(r'\.gathered$', '', key)
             if illegal_variable_name(objname):
                 error_messages.append(("error", "Error: Invalid key " + objname))
                 break
-            check_form_target(objname, user_dict)
             try:
                 eval(objname, user_dict)
             except:
@@ -1398,12 +1362,11 @@ def index(action_argument=None, refer=None):
             core_key_name = parse_result['final_parts'][0]
             whole_key = core_key_name + parse_result['final_parts'][1]
             real_key = safeid(whole_key)
-            if STRICT_MODE and (pre_bracket_key not in authorized_fields or pre_bracket_key + '.gathered' not in authorized_fields) and (key not in authorized_fields):
+            if (pre_bracket_key not in authorized_fields or pre_bracket_key + '.gathered' not in authorized_fields) and (key not in authorized_fields):
                 raise DAError("The variables " + repr(pre_bracket_key) + " and " + repr(key) + " were not in the allowed fields, which were " + repr(authorized_fields))
             if illegal_variable_name(whole_key) or illegal_variable_name(core_key_name) or illegal_variable_name(key):
                 error_messages.append(("error", "Error: Invalid key " + whole_key))
                 break
-            check_form_target(whole_key, user_dict)
             if whole_key in user_dict:
                 it_exists = True
             else:
@@ -1466,12 +1429,11 @@ def index(action_argument=None, refer=None):
             if not parse_result['valid']:
                 error_messages.append(("error", "Error: Invalid character in key: " + key))
                 break
-            if STRICT_MODE and key not in authorized_fields:
+            if key not in authorized_fields:
                 raise DAError("The variable " + repr(key) + " was not in the allowed fields, which were " + repr(authorized_fields))
         if illegal_variable_name(key):
             error_messages.append(("error", "Error: Invalid key " + key))
             break
-        check_form_target(key, user_dict)
         do_append = False
         do_opposite = False
         is_ml = False
@@ -1895,13 +1857,12 @@ def index(action_argument=None, refer=None):
     if validated and special_question is None and not disregard_input:
         for orig_key in empty_fields:
             key = myb64unquote(orig_key)
-            if STRICT_MODE and key not in authorized_fields:
+            if key not in authorized_fields:
                 raise DAError("The variable " + repr(key) + " was not in the allowed fields, which were " + repr(authorized_fields))
             process_set_variable(key + '.gathered', user_dict, vars_set, old_values)
             if illegal_variable_name(key):
                 logmessage("Received illegal variable name " + str(key))
                 continue
-            check_form_target(key, user_dict)
             if empty_fields[orig_key] in ('object_multiselect', 'object_checkboxes'):
                 ensure_object_exists(sub_indices(key, user_dict), empty_fields[orig_key], user_dict)
                 exec(key + '.clear()', user_dict)
@@ -1918,7 +1879,7 @@ def index(action_argument=None, refer=None):
             order_changes = json.loads(post_data['_order_changes'])
             for table_name, changes in order_changes.items():
                 table_name = myb64unquote(table_name)
-                # if STRICT_MODE and table_name not in authorized_fields:
+                # if table_name not in authorized_fields:
                 #     raise DAError("The variable " + repr(table_name) + " was not in the allowed fields, which were " + repr(authorized_fields))
                 if illegal_variable_name(table_name):
                     error_messages.append(("error", "Error: Invalid character in table reorder: " + str(table_name)))
@@ -1958,7 +1919,7 @@ def index(action_argument=None, refer=None):
                 except:
                     error_messages.append(("error", "Error: Invalid file_field: " + orig_file_field))
                     break
-                if STRICT_MODE and file_field not in authorized_fields:
+                if file_field not in authorized_fields:
                     raise DAError("The variable " + repr(file_field) + " was not in the allowed fields, which were " + repr(authorized_fields))
                 if illegal_variable_name(file_field):
                     has_invalid_fields = True
@@ -2027,12 +1988,11 @@ def index(action_argument=None, refer=None):
                             except:
                                 error_messages.append(("error", "Error: Invalid file_field: " + str(var_to_store)))
                                 break
-                            if STRICT_MODE and file_field not in authorized_fields:
+                            if file_field not in authorized_fields:
                                 raise DAError("The variable " + repr(file_field) + " was not in the allowed fields, which were " + repr(authorized_fields))
                             if illegal_variable_name(file_field):
                                 error_messages.append(("error", "Error: Invalid character in file_field: " + str(file_field)))
                                 break
-                            check_form_target(file_field, user_dict)
                             file_field_tr = sub_indices(file_field, user_dict)
                             if len(files_to_process) > 0:
                                 elements = []
@@ -2079,12 +2039,11 @@ def index(action_argument=None, refer=None):
                         except:
                             error_messages.append(("error", "Error: Invalid file_field: " + str(var_to_store)))
                             break
-                        if STRICT_MODE and file_field not in authorized_fields:
+                        if file_field not in authorized_fields:
                             raise DAError("The variable " + repr(file_field) + " was not in the allowed fields, which were " + repr(authorized_fields))
                         if illegal_variable_name(file_field):
                             error_messages.append(("error", "Error: Invalid character in file_field: " + str(file_field)))
                             break
-                        check_form_target(file_field, user_dict)
                         the_string = file_field + " = None"
                         key_to_orig_key[file_field] = orig_file_field
                         process_set_variable(file_field, user_dict, vars_set, old_values)
@@ -2094,11 +2053,8 @@ def index(action_argument=None, refer=None):
                         except BaseException as err_mess:
                             logmessage("Error: " + err_mess.__class__.__name__ + ": " + str(err_mess) + " after running " + the_string)
                             error_messages.append(("error", "Error: " + err_mess.__class__.__name__ + ": " + str(err_mess)))
-        if '_files' in post_data or (STRICT_MODE and (not disregard_input) and len(field_info['files']) > 0):
-            if STRICT_MODE:
-                file_fields = field_info['files']
-            else:
-                file_fields = json.loads(myb64unquote(post_data['_files']))
+        if '_files' in post_data or ((not disregard_input) and len(field_info['files']) > 0):
+            file_fields = field_info['files']
             has_invalid_fields = False
             should_assemble_now = False
             empty_file_vars = set()
@@ -2115,7 +2071,7 @@ def index(action_argument=None, refer=None):
                 except:
                     error_messages.append(("error", "Error: Invalid file_field: " + str(file_field_to_use)))
                     break
-                if STRICT_MODE and file_field not in authorized_fields:
+                if file_field not in authorized_fields:
                     raise DAError("The variable " + repr(file_field) + " was not in the allowed fields, which were " + repr(authorized_fields))
                 if illegal_variable_name(file_field):
                     has_invalid_fields = True
@@ -2172,12 +2128,11 @@ def index(action_argument=None, refer=None):
                             except:
                                 error_messages.append(("error", "Error: Invalid file_field: " + str(var_to_store)))
                                 break
-                            if STRICT_MODE and file_field not in authorized_fields:
+                            if file_field not in authorized_fields:
                                 raise DAError("The variable " + repr(file_field) + " was not in the allowed fields, which were " + repr(authorized_fields))
                             if illegal_variable_name(file_field):
                                 error_messages.append(("error", "Error: Invalid character in file_field: " + str(file_field)))
                                 break
-                            check_form_target(file_field, user_dict)
                             file_field_tr = sub_indices(file_field, user_dict)
                             if len(files_to_process) > 0:
                                 elements = []
@@ -2222,12 +2177,11 @@ def index(action_argument=None, refer=None):
                             break
                         if file_field in inline_files_processed:
                             continue
-                        if STRICT_MODE and file_field not in authorized_fields:
+                        if file_field not in authorized_fields:
                             raise DAError("The variable " + repr(file_field) + " was not in the allowed fields, which were " + repr(authorized_fields))
                         if illegal_variable_name(file_field):
                             error_messages.append(("error", "Error: Invalid character in file_field: " + str(file_field)))
                             break
-                        check_form_target(file_field, user_dict)
                         the_string = file_field + " = None"
                         process_set_variable(file_field, user_dict, vars_set, old_values)
                         try:
@@ -2246,11 +2200,8 @@ def index(action_argument=None, refer=None):
                     interview.questions_by_name[post_data['_question_name']].mark_as_answered(user_dict)
                 except:
                     logmessage("index: question name could not be found")
-            if ('_event' in post_data or (STRICT_MODE and (not disregard_input) and field_info['orig_sought'] is not None)) and 'event_stack' in user_dict['_internal']:
-                if STRICT_MODE:
-                    events_list = [field_info['orig_sought']]
-                else:
-                    events_list = json.loads(myb64unquote(post_data['_event']))
+            if ('_event' in post_data or ((not disregard_input) and field_info['orig_sought'] is not None)) and 'event_stack' in user_dict['_internal']:
+                events_list = [field_info['orig_sought']]
                 if len(events_list) > 0:
                     session_uid = interview_status.current_info['user']['session_uid']
                     if session_uid in user_dict['_internal']['event_stack'] and len(user_dict['_internal']['event_stack'][session_uid]):
@@ -3262,20 +3213,6 @@ def add_action_to_stack(interview_status, user_dict, action, arguments):
     if len(user_dict['_internal']['event_stack'][unique_id]) > 0 and user_dict['_internal']['event_stack'][unique_id][0]['action'] == action and user_dict['_internal']['event_stack'][unique_id][0]['arguments'] == arguments:
         user_dict['_internal']['event_stack'][unique_id].pop(0)
     user_dict['_internal']['event_stack'][unique_id].insert(0, {'action': action, 'arguments': arguments})
-
-
-def check_form_target(var, user_dict):
-    """When the browser is allowed to choose variable names, raise a DAError
-    if the name refers to something other than an interview answer. If
-    'restrict input variables' is enabled, names have already been
-    compared with the fields of the current question."""
-    if STRICT_MODE:
-        return
-    try:
-        check_action_target(var, user_dict)
-    except (NameError, AttributeError, LookupError, TypeError):
-        # Part of the path is undefined; the assignment will report the error.
-        pass
 
 
 def sub_indices(the_var, the_user_dict):

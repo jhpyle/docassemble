@@ -1,5 +1,17 @@
 # Change Log
 
+## [1.10.27] - 2027-01-02
+
+### Changed
+
+- The legacy `restrict input variables` Configuration option has been
+  removed; now the only option is `true`.
+
+### Fixed
+
+- Some administrative endpoints in the web app that were GET endpoints
+  but should have been POST endpoints have been converted to POST.
+
 ## [1.10.26] - 2026-12-28
 
 ### Fixed

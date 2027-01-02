@@ -35,7 +35,6 @@ from .hooks import url_finder, file_finder, generate_csrf
 equals_byte = bytes('=', 'utf-8')
 
 NoneType = type(None)
-STRICT_MODE = daconfig.get('restrict input variables', False)
 DECORATION_SIZE = daconfig.get('decoration size', 2.0)
 DECORATION_UNITS = daconfig.get('decoration units', 'em')
 BUTTON_ICON_SIZE = daconfig.get('button icon size', 4.0)
@@ -127,8 +126,6 @@ def tracker_tag(status):
     # restore this, maybe
     # if len(status.next_action):
     #    output += '                <input type="hidden" name="_next_action" value=' + myb64doublequote(json.dumps(status.next_action)) + '/>\n'
-    if status.orig_sought is not None and not STRICT_MODE:
-        output += '                <input type="hidden" name="_event" value=' + myb64doublequote(json.dumps([status.orig_sought])) + ' />\n'
     if status.question.name:
         output += '                <input type="hidden" name="_question_name" value=' + json.dumps(status.question.name, ensure_ascii=False) + '/>\n'
     # if 'orig_action' in status.current_info:
@@ -143,8 +140,6 @@ def tracker_tag(status):
 
 def datatype_tag(datatypes):
     output = ''
-    if len(datatypes) > 0 and not STRICT_MODE:
-        output += '                <input type="hidden" name="_datatypes" value=' + myb64doublequote(json.dumps(datatypes)) + '/>\n'
     output += '                <input type="hidden" name="_visible" value=""/>\n'
     return output
 
@@ -985,10 +980,7 @@ def as_html(status, debug, root, validation_rules, field_error, the_progress_bar
               </div>
 """
         output += help_button_area
-        if not STRICT_MODE:
-            saveas_part = '<input type="hidden" name="_save_as" value="' + escape_id(status.question.fields[0].saveas) + '"/>'
-        else:
-            saveas_part = ''
+        saveas_part = ''
         output += '            </div>\n            <form aria-labelledBy="dasigtitle" action="' + root + '" id="dasigform" method="POST">' + saveas_part + '<input type="hidden" id="da_sig_required" value="' + ('1' if status.extras['required'][0] else '0') + '"/><input type="hidden" id="da_ajax" name="ajax" value="0"/><input type="hidden" id="da_the_image" name="_the_image" value=""/><input type="hidden" id="da_success" name="_success" value="0"/>'
         output += tracker_tag(status)
         output += '            </form>\n'
@@ -1864,8 +1856,6 @@ def as_html(status, debug, root, validation_rules, field_error, the_progress_bar
         # else:
         #    output += "                <p>Error: no fields</p>\n"
         # output += '</div>\n'
-        if status.extras.get('list_collect', False) is not False and not STRICT_MODE:
-            output += '                <input type="hidden" name="_list_collect_list" value=' + myb64doublequote(json.dumps(status.extras['list_collect'].instanceName)) + '/>\n'
         if status.extras.get('list_collect_is_final', False) and status.extras['list_collect'].auto_gather:
             if status.extras['list_collect'].ask_number:
                 output += '                <input type="hidden" name="' + escape_id(safeid(status.extras['list_collect'].instanceName + ".target_number")) + '" value="0"/>\n'
@@ -1873,10 +1863,6 @@ def as_html(status, debug, root, validation_rules, field_error, the_progress_bar
                 output += '                <input type="hidden" name="' + escape_id(safeid(status.extras['list_collect'].instanceName + ".there_is_another")) + '" value="False"/>\n'
         if len(checkboxes) > 0:
             output += '                <input type="hidden" name="_checkboxes" value=' + myb64doublequote(json.dumps(checkboxes)) + '/>\n'
-        if len(hiddens) > 0 and not STRICT_MODE:
-            output += '                <input type="hidden" name="_empties" value=' + myb64doublequote(json.dumps(hiddens)) + '/>\n'
-        if len(ml_info) > 0 and not STRICT_MODE:
-            output += '                <input type="hidden" name="_ml_info" value=' + myb64doublequote(json.dumps(ml_info)) + '/>\n'
         if len(files) > 0:
             output += '                <input type="hidden" name="_files" value=' + myb64doublequote(json.dumps(files)) + '/>\n'
         if null_question:

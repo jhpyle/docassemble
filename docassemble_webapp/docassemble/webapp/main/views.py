@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 from urllib.parse import quote as urllibquote
 from user_agents import parse as ua_parse
+from jinja2.utils import htmlsafe_json_dumps
 from markupsafe import Markup
 from flask import (
     current_app,
@@ -35,6 +36,7 @@ from docassemble.webapp.daredis import r
 from docassemble.webapp.extensions import kv_session, csrf
 from docassemble.webapp.sessions import update_session
 from docassemble.webapp.translations import setup_translation
+from docassemble.webapp.utils.csrf import action_confirmed, confirm_action_page
 from docassemble.webapp.utils.filenames import get_ext_and_mimetype
 from docassemble.webapp.utils.helpers import (
     custom_send_file,
@@ -195,10 +197,12 @@ def restart_page():
     setup_translation()
     if not current_app.config['ALLOW_RESTARTING']:
         return ('File not found', 404)
+    if not action_confirmed():
+        return confirm_action_page(word("Do you want to restart the server?"))
     next_url = current_app.user_manager.make_safe_url_function(request.args.get('next', url_for('admin.interview_list', post_restart=1)))
     script = f"""
     <script{DEFER}>
-      var nextUrl = {json.dumps(next_url)};
+      var nextUrl = {htmlsafe_json_dumps(next_url)};
       var pollInterval = null;
       var taskId = null;
       function daRestartCallback(data){{

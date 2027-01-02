@@ -46350,6 +46350,16 @@ function daShowConsoleMessages() {
   }
 }
 
+function daPostToUrl(url) {
+  var form = $("<form>").attr({ method: "POST", action: url }).hide();
+  $("<input>")
+    .attr({ type: "hidden", name: "csrf_token" })
+    .val($("#form input[name='csrf_token']").val())
+    .appendTo(form);
+  $("body").append(form);
+  form[0].submit();
+}
+
 function disableButtonsUntilCallback() {
   $("button.dasubmitbutton").prop("disabled", true);
   $("a.dasubmitbutton").addClass("dadisabled");
@@ -46509,7 +46519,6 @@ function readyQuestionsPage() {
     //event.preventDefault();
     return true;
   });
-  var thisWindow = window;
   $("#daRunSyncGD").click(function (event) {
     $("#playground_content").val(daCm.ev.state.doc.toString());
     $("#form").trigger("checkform.areYouSure");
@@ -46526,7 +46535,7 @@ function readyQuestionsPage() {
       return false;
     }
     setTimeout(function () {
-      thisWindow.location.replace(daGoogleDriveSyncUrl);
+      daPostToUrl(daGoogleDriveSyncUrl);
     }, 100);
     return true;
   });
@@ -46546,7 +46555,7 @@ function readyQuestionsPage() {
       return false;
     }
     setTimeout(function () {
-      thisWindow.location.replace(daOneDriveSyncUrl);
+      daPostToUrl(daOneDriveSyncUrl);
     }, 100);
     return true;
   });

@@ -245,6 +245,23 @@
 "Download this document as a ZIP file": Null
 "Download this file": Null
 "Download this log file": Null
+"Do you want to connect your account to GitHub and install an SSH key there?": Null
+"Do you want to convert the file %s to Markdown?": Null
+"Do you want to copy the package %s into your Playground, overwriting any files with the same names?": Null
+"Do you want to delete the file %s?": Null
+"Do you want to delete the privilege %s?": Null
+"Do you want to disable two-factor authentication for %s?": Null
+"Do you want to disconnect your account from GitHub and delete its SSH keys?": Null
+"Do you want to install or publish the package %s?": Null
+"Do you want to permanently delete the account of %s, but keep shared sessions?": Null
+"Do you want to permanently delete the account of %s, including shared sessions?": Null
+"Do you want to reset the e-mail confirmation of %s?": Null
+"Do you want to restart the server?": Null
+"Do you want to switch to the Playground of another user?": Null
+"Do you want to synchronize your Playground with Google Drive?": Null
+"Do you want to synchronize your Playground with OneDrive?": Null
+"Do you want to uninstall the package %s?": Null
+"Do you want to update the package %s?": Null
 "Draft translation of system phrases": Null
 "Dropdown": Null
 "Ecuador": Null
@@ -425,6 +442,7 @@
 "I do not understand what you mean by": Null
 "I don't know": Null
 "If no items are selected, user privileges will determine permissions of the API key.": Null
+"If you did not expect to see this page, press Cancel.": Null
 "If you did not initiate this confirmation, you may safely ignore this email.": Null
 "If you did not initiate this password change, click the link below to reset it.": Null
 "If you did not initiate this password change,": Null
@@ -743,6 +761,7 @@
 "Playground Packages": Null
 "Playground YAML": Null
 "Please choose a different e-mail address.": Null
+"Please confirm": Null
 "Please enter a multiple of {0}.": Null
 "Please enter a valid phone number": Null
 "Please enter a valid value.": Null
@@ -1054,6 +1073,7 @@
 "The regular expression you provided could not be parsed.": Null
 "There is already an account on the system with the e-mail address": Null
 "There is already a username and password on this system with the e-mail address": Null
+"the request could not be verified. Please try again.": Null
 "The requested URL was not found on the server. If you entered the URL manually please check your spelling and try again.": Null
 "There was an error.": Null
 "There was an error. Please contact the system administrator.": Null

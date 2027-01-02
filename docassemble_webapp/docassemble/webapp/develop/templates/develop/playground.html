@@ -1,6 +1,6 @@
 {% extends 'base_templates/flask_two_col_base.html' %}
 {% block content %}
-{%- from "base_templates/form_macros.html" import render_addon_field, render_submit_field, myrender_hidden_field, render_file_field with context %}
+{%- from "base_templates/form_macros.html" import render_addon_field, render_submit_field, myrender_hidden_field, render_file_field, post_button with context %}
           <ul class="nav nav-pills mt-1">
             <li class="nav-item">
               <a class="nav-link" tabindex="1" title="{{ word('Create a new interview') }}" href="{{ url_for('develop.playground_page', new='1', project=current_project) }}"><i class="fa-solid fa-plus-circle" aria-hidden="true"></i>&nbsp;{{ word('Add') }}</a>
@@ -54,16 +54,16 @@
             </li>
             {%- if use_gd and own_playground %}
             <li class="nav-item" role="presentation">
-              <a class="nav-link" tabindex="7" href="{{ url_for('develop.sync_with_google_drive', project=current_project, next=url_for('develop.playground_page', project=current_project)) }}" title="{{ word('Sync with Google Drive') }}">
+              {% call post_button(url_for('develop.sync_with_google_drive', project=current_project, next=url_for('develop.playground_page', project=current_project)), 'nav-link', tabindex='7', title=word('Sync with Google Drive')) %}
                 <i class="fa-brands fa-google-drive" aria-hidden="true"></i>&nbsp;{{ word('Sync') }}
-              </a>
+              {% endcall %}
             </li>
             {%- endif %}
             {%- if use_od and own_playground %}
             <li class="nav-item" role="presentation">
-              <a class="nav-link" tabindex="7" href="{{ url_for('develop.sync_with_onedrive', project=current_project, next=url_for('develop.playground_page', project=current_project)) }}" title="{{ word('Sync with OneDrive') }}">
+              {% call post_button(url_for('develop.sync_with_onedrive', project=current_project, next=url_for('develop.playground_page', project=current_project)), 'nav-link', tabindex='7', title=word('Sync with OneDrive')) %}
                 <i class="fa-brands fa-windows" aria-hidden="true"></i>&nbsp;{{ word('Sync') }}
-              </a>
+              {% endcall %}
             </li>
             {%- endif %}
           </ul>

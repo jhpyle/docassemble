@@ -160,7 +160,6 @@ else:
     PREVENT_DEMO = True
 
 REQUIRE_IDEMPOTENT = not daconfig.get('allow non-idempotent questions', True)
-STRICT_MODE = daconfig.get('restrict input variables', False)
 PACKAGE_PROTECTION = daconfig.get('package protection', True)
 PERMISSIONS_LIST = [
     'access_privileges',

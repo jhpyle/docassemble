@@ -40,6 +40,7 @@ from docassemble.webapp.daredis import r
 from docassemble.webapp.interview.helpers import user_interviews, valid_date_key
 from docassemble.webapp.translations import setup_translation
 from docassemble.webapp.users.helpers import needs_to_change_password
+from docassemble.webapp.utils.csrf import confirmed_url_for
 from docassemble.webapp.utils.helpers import (
     get_url_from_file_reference,
     page_after_login,
@@ -96,7 +97,7 @@ def config_page():
                 pipe.set('da:skip_create_tables', 1)
                 pipe.expire('da:skip_create_tables', 10)
                 pipe.execute()
-                return redirect(url_for('main.restart_page'))
+                return redirect(confirmed_url_for('main.restart_page'))
         elif form.cancel.data:
             flash(word('Configuration not updated.'), 'info')
             return redirect(url_for('admin.interview_list'))

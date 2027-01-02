@@ -41,6 +41,7 @@ from flask import (
 from flask_cors import cross_origin
 from flask_login import current_user
 from flask_wtf.csrf import generate_csrf
+from jinja2.utils import htmlsafe_json_dumps
 from markupsafe import Markup
 from pygments import highlight
 from pygments.formatters.html import HtmlFormatter
@@ -108,6 +109,7 @@ from docassemble.webapp.tasks.app import celery_app
 from docassemble.webapp.translations import setup_translation
 from docassemble.webapp.users.helpers import needs_to_change_password
 from docassemble.webapp.users.models import UserRoles, UserModel, Role
+from docassemble.webapp.utils.csrf import action_confirmed, confirm_action_page, confirmed_url_for
 from docassemble.webapp.utils.filenames import (
     get_ext_and_mimetype,
     secure_filename_spaces_ok,
@@ -234,6 +236,12 @@ def get_gd_flow():
     return flow
 
 
+def redirect_to_gd_auth():
+    state_string = random_string(16)
+    session['googledrive_state'] = state_string
+    return redirect(get_gd_flow().step1_get_authorize_url(state=state_string))
+
+
 def get_gd_folder():
     key = 'da:googledrive:mapping:userid:' + str(current_user.id)
     folder = r.get(key)
@@ -268,6 +276,12 @@ def get_od_flow():
     return flow
 
 
+def redirect_to_od_auth():
+    state_string = random_string(16)
+    session['onedrive_state'] = state_string
+    return redirect(get_od_flow().step1_get_authorize_url(state=state_string))
+
+
 def get_od_folder():
     key = 'da:onedrive:mapping:userid:' + str(current_user.id)
     folder = r.get(key)
@@ -294,7 +308,11 @@ def google_drive_callback():
         return ('File not found', 404)
     for key in request.args:
         logmessage("google_drive_callback: argument " + str(key) + ": " + str(request.args[key]))
-    if 'code' in request.args:
+    expected_state = session.pop('googledrive_state', None)
+    if 'code' in request.args and (expected_state is None or request.args.get('state', None) != expected_state):
+        logmessage("google_drive_callback: state did not match")
+        error = word("the request could not be verified. Please try again.")
+    elif 'code' in request.args:
         flow = get_gd_flow()
         credentials = flow.step2_exchange(request.args['code'])
         storage = RedisCredStorage(oauth_app='googledrive')
@@ -473,7 +491,7 @@ def trash_gd_file(section, filename, current_project):
     return True
 
 
-@develop_bp.route('/sync_with_google_drive', methods=['GET'])
+@develop_bp.route('/sync_with_google_drive', methods=['GET', 'POST'])
 @login_required
 @roles_required(['admin', 'developer'])
 def sync_with_google_drive():
@@ -489,9 +507,9 @@ def sync_with_google_drive():
     storage = RedisCredStorage(oauth_app='googledrive')
     credentials = storage.get()
     if not credentials or credentials.invalid:
-        flow = get_gd_flow()
-        uri = flow.step1_get_authorize_url()
-        return redirect(uri)
+        return redirect_to_gd_auth()
+    if not action_confirmed():
+        return confirm_action_page(word("Do you want to synchronize your Playground with Google Drive?"))
     task = celery_app.signature('tasks.sync_with_google_drive', args=[current_user.id]).delay()
     session['taskwait'] = task.id
     if auto_next:
@@ -509,11 +527,13 @@ def gd_sync_wait():
     current_project = get_current_project()
     next_url = current_app.user_manager.make_safe_url_function(request.args.get('next', url_for('develop.playground_page', project=current_project)))
     auto_next_url = request.args.get('auto_next', None)
+    if auto_next_url is not None:
+        auto_next_url = current_app.user_manager.make_safe_url_function(auto_next_url)
     my_csrf = generate_csrf()
     script = f"""
     <script{DEFER}>
       var daCheckinInterval = null;
-      var autoNext = {json.dumps(auto_next_url)};
+      var autoNext = {htmlsafe_json_dumps(auto_next_url)};
       var resultsAreIn = false;
       var pollInterval = null;
       var taskId = null;
@@ -646,7 +666,11 @@ def onedrive_callback():
         return ('File not found', 404)
     for key in request.args:
         logmessage("onedrive_callback: argument " + str(key) + ": " + str(request.args[key]))
-    if 'code' in request.args:
+    expected_state = session.pop('onedrive_state', None)
+    if 'code' in request.args and (expected_state is None or request.args.get('state', None) != expected_state):
+        logmessage("onedrive_callback: state did not match")
+        error = word("the request could not be verified. Please try again.")
+    elif 'code' in request.args:
         flow = get_od_flow()
         credentials = flow.step2_exchange(request.args['code'])
         storage = RedisCredStorage(oauth_app='onedrive')
@@ -662,7 +686,7 @@ def onedrive_callback():
         flash(word('There was a OneDrive error: ' + error), 'error')
         return redirect(url_for('user.profile'))
     flash(word('Connected to OneDrive'), 'success')
-    return redirect(url_for('develope.onedrive_page'))
+    return redirect(url_for('develop.onedrive_page'))
 
 
 def rename_od_project(old_project, new_project):
@@ -912,7 +936,7 @@ def trash_od_file(section, filename, current_project):
     return True
 
 
-@develop_bp.route('/sync_with_onedrive', methods=['GET'])
+@develop_bp.route('/sync_with_onedrive', methods=['GET', 'POST'])
 @login_required
 @roles_required(['admin', 'developer'])
 def sync_with_onedrive():
@@ -928,9 +952,9 @@ def sync_with_onedrive():
     storage = RedisCredStorage(oauth_app='onedrive')
     credentials = storage.get()
     if not credentials or credentials.invalid:
-        flow = get_gd_flow()
-        uri = flow.step1_get_authorize_url()
-        return redirect(uri)
+        return redirect_to_od_auth()
+    if not action_confirmed():
+        return confirm_action_page(word("Do you want to synchronize your Playground with OneDrive?"))
     task = celery_app.signature('tasks.sync_with_onedrive', args=[current_user.id]).delay()
     session['taskwait'] = task.id
     if auto_next:
@@ -954,7 +978,7 @@ def od_sync_wait():
     script = f"""
     <script{DEFER}>
       var daCheckinInterval = null;
-      var autoNext = {json.dumps(auto_next_url)};
+      var autoNext = {htmlsafe_json_dumps(auto_next_url)};
       var resultsAreIn = false;
       var pollInterval = null;
       var taskId = null;
@@ -1168,10 +1192,7 @@ def google_drive_page():
     storage = RedisCredStorage(oauth_app='googledrive')
     credentials = storage.get()
     if not credentials or credentials.invalid:
-        flow = get_gd_flow()
-        uri = flow.step1_get_authorize_url()
-        # logmessage("google_drive_page: uri is " + str(uri))
-        return redirect(uri)
+        return redirect_to_gd_auth()
     http = credentials.authorize(httplib2.Http())
     import apiclient  # pylint: disable=import-outside-toplevel
     try:
@@ -1180,9 +1201,7 @@ def google_drive_page():
         set_gd_folder(None)
         storage.release_lock()
         storage.locked_delete()
-        flow = get_gd_flow()
-        uri = flow.step1_get_authorize_url()
-        return redirect(uri)
+        return redirect_to_gd_auth()
     items = [{'id': '', 'name': word('-- Do not link --')}]
     # items = []
     page_token = None
@@ -1310,10 +1329,7 @@ def onedrive_page():
     storage = RedisCredStorage(oauth_app='onedrive')
     credentials = storage.get()
     if not credentials or credentials.invalid:
-        flow = get_od_flow()
-        uri = flow.step1_get_authorize_url()
-        logmessage("one_drive_page: uri is " + str(uri))
-        return redirect(uri)
+        return redirect_to_od_auth()
     items = [{'id': '', 'name': word('-- Do not link --')}]
     http = credentials.authorize(httplib2.Http())
     try:
@@ -1322,10 +1338,7 @@ def onedrive_page():
         set_od_folder(None)
         storage.release_lock()
         storage.locked_delete()
-        flow = get_od_flow()
-        uri = flow.step1_get_authorize_url()
-        logmessage("one_drive_page: uri is " + str(uri))
-        return redirect(uri)
+        return redirect_to_od_auth()
     while True:
         if int(resp['status']) != 200:
             flash("Error: could not connect to OneDrive; response code was " + str(resp['status']) + ".   " + content.decode(), 'danger')
@@ -1781,6 +1794,8 @@ def playground_files():
         # argument = re.sub(r'[^A-Za-z0-9\-\_\. ]', '', request.args.get('delete'))
         argument = request.args.get('delete')
         if argument:
+            if not action_confirmed():
+                return confirm_action_page(word("Do you want to delete the file %s?") % (argument, ))
             the_directory = directory_for(area, current_project)
             the_file = add_project(argument, current_project)
             filename = os.path.join(the_directory, argument)
@@ -1795,10 +1810,13 @@ def playground_files():
                     r.incr(key.decode())
                 return redirect(url_for('develop.playground_files', section=section, project=current_project))
             flash(word("File not found: ") + argument, "error")
+            return redirect(url_for('develop.playground_files', section=section, project=current_project))
     if request.args.get('convert', False):
         # argument = re.sub(r'[^A-Za-z0-9\-\_\. ]', '', request.args.get('convert'))
         argument = request.args.get('convert')
         if argument:
+            if not action_confirmed():
+                return confirm_action_page(word("Do you want to convert the file %s to Markdown?") % (argument, ))
             filename = os.path.join(the_directory, argument)
             if os.path.exists(filename):
                 to_file = os.path.splitext(argument)[0] + '.md'
@@ -1825,6 +1843,7 @@ def playground_files():
                     return redirect(url_for('develop.playground_files', section=section, file=to_file, project=current_project))
             else:
                 flash(word("File not found: ") + argument, "error")
+                return redirect(url_for('develop.playground_files', section=section, project=current_project))
     if request.method == 'POST' and form_validated:
         if 'uploadfile' in request.files:
             the_files = request.files.getlist('uploadfile')
@@ -1850,7 +1869,7 @@ def playground_files():
                         flash("Error of type " + str(type(err_mess)) + " processing upload: " + str(err_mess), "error")
                 if need_to_restart:
                     flash(word('Since you uploaded a Python module, the server needs to restart in order to load your module.'), 'info')
-                    return redirect(url_for('main.restart_page', next=url_for('develop.playground_files', section=section, file=the_file, project=current_project)))
+                    return redirect(confirmed_url_for('main.restart_page', next=url_for('develop.playground_files', section=section, file=the_file, project=current_project)))
                 flash(word("Upload successful"), "success")
         if formtwo.delete.data:
             if the_file != '':
@@ -1890,7 +1909,7 @@ def playground_files():
                 if section == 'modules':
                     # restart_all()
                     flash(word('Since you changed a Python module, the server needs to restart in order to load your module.'), 'info')
-                    return redirect(url_for('main.restart_page', next=url_for('develop.playground_files', section=section, file=the_file, project=current_project)))
+                    return redirect(confirmed_url_for('main.restart_page', next=url_for('develop.playground_files', section=section, file=the_file, project=current_project)))
                 if is_ajax:
                     return jsonify(success=True, flash_message=flash_message)
                 return redirect(url_for('develop.playground_files', section=section, file=the_file, project=current_project))
@@ -2036,9 +2055,9 @@ def pull_playground_package():
             if form.github_url.data and form.pypi.data:
                 flash(word("You cannot pull from GitHub and PyPI at the same time.  Please fill in one and leave the other blank."), 'error')
             elif form.github_url.data:
-                return redirect(url_for('develop.playground_packages', project=current_project, pull='1', github_url=re.sub(r'/*$', '', str(form.github_url.data).strip()), branch=form.github_branch.data))
+                return redirect(confirmed_url_for('develop.playground_packages', project=current_project, pull='1', github_url=re.sub(r'/*$', '', str(form.github_url.data).strip()), branch=form.github_branch.data))
             elif form.pypi.data:
-                return redirect(url_for('develop.playground_packages', project=current_project, pull='1', pypi=form.pypi.data))
+                return redirect(confirmed_url_for('develop.playground_packages', project=current_project, pull='1', pypi=form.pypi.data))
         if form.cancel.data:
             return redirect(url_for('develop.playground_packages', project=current_project))
     elif 'github' in request.args:
@@ -2441,7 +2460,7 @@ def playground_packages():
         credentials = storage.get()
         if not credentials or credentials.invalid:
             state_string = random_string(16)
-            session['github_next'] = json.dumps({'state': state_string, 'path': 'playground_packages', 'arguments': request.args})
+            session['github_next'] = json.dumps({'state': state_string, 'path': 'develop.playground_packages', 'arguments': request.args})
             flow = get_github_flow()
             uri = flow.step1_get_authorize_url(state=state_string)
             return redirect(uri)
@@ -2588,7 +2607,7 @@ def playground_packages():
             if not credentials or credentials.invalid:
                 if form.github.data:
                     state_string = random_string(16)
-                    session['github_next'] = json.dumps({'state': state_string, 'path': 'playground_packages', 'arguments': request.args})
+                    session['github_next'] = json.dumps({'state': state_string, 'path': 'develop.playground_packages', 'arguments': request.args})
                     flow = get_github_flow()
                     uri = flow.step1_get_authorize_url(state=state_string)
                     return redirect(uri)
@@ -2800,9 +2819,11 @@ def playground_packages():
         if show_message:
             flash(word("The package was unpacked into the Playground."), 'success')
         if need_to_restart:
-            return redirect(url_for('main.restart_page', next=url_for('develop.playground_packages', project=current_project, file=the_file)))
+            return redirect(confirmed_url_for('main.restart_page', next=url_for('develop.playground_packages', project=current_project, file=the_file)))
         return redirect(url_for('develop.playground_packages', project=current_project, file=the_file))
     if request.method == 'GET' and 'pull' in request.args and int(request.args['pull']) == 1 and ('github_url' in request.args or 'pypi' in request.args):
+        if not action_confirmed():
+            return confirm_action_page(word("Do you want to copy the package %s into your Playground, overwriting any files with the same names?") % (request.args.get('github_url', None) or request.args.get('pypi', None), ), method='GET')
         if can_publish_to_github and (github_user_name is None or github_email is None):
             (github_user_name, github_email, github_author_name) = get_github_username_and_email()
         github_url = request.args.get('github_url', None)
@@ -2826,14 +2847,14 @@ def playground_packages():
             if do_install_also:
                 the_args['install'] = '1'
             area['playgroundpackages'].finalize()
-            return redirect(url_for('develop.create_playground_package', **the_args))
+            return redirect(confirmed_url_for('develop.create_playground_package', **the_args))
         if result['action'] == 'finished':
             the_file = result['package_name']
             if show_message:
                 flash(word("The package was unpacked into the Playground."), 'success')
             # shutil.rmtree(directory)
             if result['need_to_restart']:
-                return redirect(url_for('main.restart_page', next=url_for('develop.playground_packages', file=the_file, project=current_project)))
+                return redirect(confirmed_url_for('main.restart_page', next=url_for('develop.playground_packages', file=the_file, project=current_project)))
             return redirect(url_for('develop.playground_packages', project=current_project, file=the_file))
     if request.method == 'POST' and validated and form.delete.data and the_file != '' and the_file == form.file_name.data and os.path.isfile(os.path.join(directory_for(area['playgroundpackages'], current_project), 'docassemble.' + the_file)):
         os.remove(os.path.join(directory_for(area['playgroundpackages'], current_project), 'docassemble.' + the_file))
@@ -2894,18 +2915,18 @@ def playground_packages():
                 if form.download.data:
                     return redirect(url_for('develop.create_playground_package', package=the_file, project=current_project))
                 if form.install.data:
-                    return redirect(url_for('develop.create_playground_package', package=the_file, project=current_project, install='1'))
+                    return redirect(confirmed_url_for('develop.create_playground_package', package=the_file, project=current_project, install='1'))
                 if form.pypi.data:
                     if form.install_also.data:
-                        return redirect(url_for('develop.create_playground_package', package=the_file, project=current_project, pypi='1', install='1'))
-                    return redirect(url_for('develop.create_playground_package', package=the_file, project=current_project, pypi='1'))
+                        return redirect(confirmed_url_for('develop.create_playground_package', package=the_file, project=current_project, pypi='1', install='1'))
+                    return redirect(confirmed_url_for('develop.create_playground_package', package=the_file, project=current_project, pypi='1'))
                 if form.github.data:
                     session['github_to_add'] = form.files_to_add.data
                     the_branch = form.github_branch.data
                     if the_branch == "<new>":
                         the_branch = re.sub(r'[^A-Za-z0-9\_\-]', r'', str(form.github_branch_new.data))
-                        return redirect(url_for('develop.create_playground_package', project=current_project, package=the_file, github='1', commit_message=form.commit_message.data, new_branch=str(the_branch), pypi_also=('1' if form.pypi_also.data else '0'), install_also=('1' if form.install_also.data else '0')))
-                    return redirect(url_for('develop.create_playground_package', project=current_project, package=the_file, github='1', commit_message=form.commit_message.data, branch=str(the_branch), pypi_also=('1' if form.pypi_also.data else '0'), install_also=('1' if form.install_also.data else '0')))
+                        return redirect(confirmed_url_for('develop.create_playground_package', project=current_project, package=the_file, github='1', commit_message=form.commit_message.data, new_branch=str(the_branch), pypi_also=('1' if form.pypi_also.data else '0'), install_also=('1' if form.install_also.data else '0')))
+                    return redirect(confirmed_url_for('develop.create_playground_package', project=current_project, package=the_file, github='1', commit_message=form.commit_message.data, branch=str(the_branch), pypi_also=('1' if form.pypi_also.data else '0'), install_also=('1' if form.install_also.data else '0')))
                 the_time = formatted_current_time()
                 if show_message:
                     flash(word('The package information was saved.'), 'success')
@@ -3543,7 +3564,7 @@ def playground_project():
                             logmessage("playground_project: unable to rename project on OneDrive.")
                 current_project = set_current_project(form.name.data)
                 flash(word('Since you renamed a project, the server needs to restart in order to reload any modules.'), 'info')
-                return redirect(url_for('main.restart_page', next=url_for('develop.playground_project', project=current_project)))
+                return redirect(confirmed_url_for('main.restart_page', next=url_for('develop.playground_project', project=current_project)))
     elif request.args.get('new'):
         form = NewProject(request.form)
         mode = 'new'
@@ -3702,6 +3723,8 @@ def playground_select():
         return ('File not found', 404)
     current_project = get_current_project()
     if request.args.get('select'):
+        if not action_confirmed():
+            return confirm_action_page(word("Do you want to switch to the Playground of another user?"))
         clear_current_playground_info()
         set_playground_user(int(request.args['select']))
         return redirect(url_for('develop.playground_page', project='default'))
@@ -4080,9 +4103,9 @@ def github_menu():
     if request.method == 'POST':
         if form.configure.data:
             r.delete('da:github:userid:' + str(current_user.id))
-            return redirect(url_for('develop.github_configure'))
+            return redirect(confirmed_url_for('develop.github_configure'))
         if form.unconfigure.data:
-            return redirect(url_for('develop.github_unconfigure'))
+            return redirect(confirmed_url_for('develop.github_unconfigure'))
         if form.cancel.data:
             return redirect(url_for('users.user_profile_page'))
         if form.save.data:
@@ -4116,11 +4139,13 @@ def github_configure():
     if not current_app.config['USE_GITHUB']:
         return ('File not found', 404)
     setup_translation()
+    if not action_confirmed():
+        return confirm_action_page(word("Do you want to connect your account to GitHub and install an SSH key there?"))
     storage = RedisCredStorage(oauth_app='github')
     credentials = storage.get()
     if not credentials or credentials.invalid:
         state_string = random_string(16)
-        session['github_next'] = json.dumps({'state': state_string, 'path': 'github_configure', 'arguments': request.args})
+        session['github_next'] = json.dumps({'state': state_string, 'path': 'develop.github_configure', 'arguments': request.args})
         flow = get_github_flow()
         uri = flow.step1_get_authorize_url(state=state_string)
         return redirect(uri)
@@ -4202,11 +4227,13 @@ def github_unconfigure():
     if not current_app.config['USE_GITHUB']:
         return ('File not found', 404)
     setup_translation()
+    if not action_confirmed():
+        return confirm_action_page(word("Do you want to disconnect your account from GitHub and delete its SSH keys?"))
     storage = RedisCredStorage(oauth_app='github')
     credentials = storage.get()
     if not credentials or credentials.invalid:
         state_string = random_string(16)
-        session['github_next'] = json.dumps({'state': state_string, 'path': 'github_unconfigure', 'arguments': request.args})
+        session['github_next'] = json.dumps({'state': state_string, 'path': 'develop.github_unconfigure', 'arguments': request.args})
         flow = get_github_flow()
         uri = flow.step1_get_authorize_url(state=state_string)
         return redirect(uri)
@@ -4281,7 +4308,7 @@ def github_oauth_callback():
     credentials = flow.step2_exchange(request.args['code'])
     storage = RedisCredStorage(oauth_app='github')
     storage.put(credentials)
-    return redirect(github_next['path'], **github_next['arguments'])
+    return redirect(url_for(github_next['path'], **github_next['arguments']))
 
 
 @develop_bp.route("/vars", methods=['POST', 'GET'])
@@ -4403,6 +4430,8 @@ def create_playground_package():
     if new_branch is not None and new_branch not in ('', 'None'):
         branch = new_branch
     sanitize_arguments(do_pypi, do_github, do_install, branch, new_branch)
+    if (do_pypi or do_github or do_install) and not action_confirmed():
+        return confirm_action_page(word("Do you want to install or publish the package %s?") % (current_package, ), method='GET')
     if current_app.config['USE_GITHUB']:
         github_auth = r.get('da:using_github:userid:' + str(current_user.id))
     else:
@@ -4445,7 +4474,7 @@ def create_playground_package():
         credentials = storage.get()
         if not credentials or credentials.invalid:
             state_string = random_string(16)
-            session['github_next'] = json.dumps({'state': state_string, 'path': 'create_playground_package', 'arguments': request.args})
+            session['github_next'] = json.dumps({'state': state_string, 'path': 'develop.create_playground_package', 'arguments': request.args})
             flow = get_github_flow()
             uri = flow.step1_get_authorize_url(state=state_string)
             return redirect(uri)
@@ -4833,7 +4862,7 @@ def create_playground_package():
                         the_args['install_also'] = '1'
                 if branch:
                     the_args['branch'] = branch
-                return redirect(url_for('develop.playground_packages', **the_args))
+                return redirect(confirmed_url_for('develop.playground_packages', **the_args))
             nice_name = 'docassemble-' + str(pkgname) + '.zip'
             file_number = get_new_file_number(None, nice_name, None)
             file_set_attributes(file_number, private=True, persistent=True, session=None, filename=None)

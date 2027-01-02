@@ -1,5 +1,5 @@
 {%- extends 'base_templates/page_base_half_wider.html' %}
-{%- from "base_templates/form_macros.html" import render_addon_field, render_field, render_select_field, render_submit_field, myrender_hidden_field, render_file_field with context %}
+{%- from "base_templates/form_macros.html" import render_addon_field, render_field, render_select_field, render_submit_field, myrender_hidden_field, render_file_field, post_button with context %}
 {%- block top %}
 {%- endblock %}
 {%- block content %}
@@ -27,7 +27,7 @@
                             <td>{{ playground['id'] }}</td>
                             <td>{{ playground['email'] }}</td>
                             <td>{{ playground['name'] }}</td>
-                            <td style="text-align:right;"><a tabindex="20" class="btn {{ config['BUTTON_STYLE'] }}primary btn-sm" href="{{ url_for('develop.playground_select', select=playground['id']) }}">{{ word('Enter') }}</a></td>
+                            <td style="text-align:right;">{% call post_button(url_for('develop.playground_select', select=playground['id']), 'btn ' + config['BUTTON_STYLE'] + 'primary btn-sm', tabindex='20') %}{{ word('Enter') }}{% endcall %}</td>
                         </tr>
                         {% endfor %}
                     </tbody>

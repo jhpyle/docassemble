@@ -78,6 +78,7 @@ from docassemble.webapp.users.models import (
     UserAuthModel,
     UserModel,
 )
+from docassemble.webapp.utils.csrf import action_confirmed, confirm_action_page
 from docassemble.webapp.utils.encryption import decrypt_phrase, decrypt_dictionary
 from docassemble.webapp.utils.helpers import (
     _call_or_get,
@@ -138,7 +139,7 @@ def privilege_list():
 """
     for role in db.session.execute(select(Role).order_by(Role.name)).scalars():
         if can_edit and role.name not in ['user', 'admin', 'developer', 'advocate', 'cron', 'trainer']:
-            output += '        <tr><td>' + str(role.name) + '</td><td class="text-end"><a class="btn ' + current_app.config['BUTTON_CLASS'] + ' btn-danger btn-sm" href="' + url_for('users.delete_privilege', privilege_id=role.id) + '">Delete</a></td></tr>\n'
+            output += '        <tr><td>' + str(role.name) + '</td><td class="text-end"><form action="' + url_for('users.delete_privilege', privilege_id=role.id) + '" method="POST" class="d-inline"><input type="hidden" name="csrf_token" value="' + generate_csrf() + '"><button type="submit" class="btn ' + current_app.config['BUTTON_CLASS'] + ' btn-danger btn-sm">Delete</button></form></td></tr>\n'
         else:
             output += '        <tr><td>' + str(role.name) + '</td><td>&nbsp;</td></tr>\n'
 
@@ -211,7 +212,7 @@ def user_list():
     return response
 
 
-@users_bp.route('/privilege/<int:privilege_id>/delete', methods=['GET'])
+@users_bp.route('/privilege/<int:privilege_id>/delete', methods=['GET', 'POST'])
 @login_required
 @roles_required('admin', permission='edit_privileges')
 def delete_privilege(privilege_id):
@@ -224,6 +225,8 @@ def delete_privilege(privilege_id):
     if user_role is None or role is None or role.name in ['user', 'admin', 'developer', 'advocate', 'cron', 'trainer']:
         flash(word('The role could not be deleted.'), 'error')
     else:
+        if not action_confirmed():
+            return confirm_action_page(word("Do you want to delete the privilege %s?") % (role.name, ))
         for user in db.session.execute(select(UserModel).options(db.joinedload(UserModel.roles))).unique().scalars():
             roles_to_remove = []
             for the_role in user.roles:
@@ -276,23 +279,31 @@ def edit_user_profile_page(user_id):
     if user is None or user.social_id.startswith('disabled$'):
         return redirect(url_for('users.user_list'))
     if 'disable_mfa' in request.args and int(request.args['disable_mfa']) == 1:
+        if not action_confirmed():
+            return confirm_action_page(word("Do you want to disable two-factor authentication for %s?") % (user.email, ))
         user.otp_secret = None
         db.session.commit()
         # docassemble.webapp.daredis.clear_user_cache()
         return redirect(url_for('users.edit_user_profile_page', user_id=user_id))
     if 'reset_email_confirmation' in request.args and int(request.args['reset_email_confirmation']) == 1:
+        if not action_confirmed():
+            return confirm_action_page(word("Do you want to reset the e-mail confirmation of %s?") % (user.email, ))
         user.confirmed_at = None
         db.session.commit()
         # docassemble.webapp.daredis.clear_user_cache()
         return redirect(url_for('users.edit_user_profile_page', user_id=user_id))
     if can_delete and daconfig.get('admin can delete account', True) and user.id != current_user.id:
         if 'delete_account' in request.args and int(request.args['delete_account']) == 1:
+            if not action_confirmed():
+                return confirm_action_page(word("Do you want to permanently delete the account of %s, but keep shared sessions?") % (user.email, ))
             user_interviews(user_id=user_id, secret=None, exclude_invalid=False, action='delete_all', delete_shared=False)
             delete_user_data(user_id, get_server_redis(), get_server_redis_user())
             db.session.commit()
             flash(word('The user account was deleted.'), 'success')
             return redirect(url_for('users.user_list'))
         if 'delete_account_complete' in request.args and int(request.args['delete_account_complete']) == 1:
+            if not action_confirmed():
+                return confirm_action_page(word("Do you want to permanently delete the account of %s, including shared sessions?") % (user.email, ))
             user_interviews(user_id=user_id, secret=None, exclude_invalid=False, action='delete_all', delete_shared=True)
             delete_user_data(user_id, get_server_redis(), get_server_redis_user())
             db.session.commit()

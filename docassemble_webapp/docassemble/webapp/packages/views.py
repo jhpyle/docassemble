@@ -27,6 +27,7 @@ from docassemble.webapp.files.helpers import file_set_attributes
 from docassemble.webapp.files.savedfile import SavedFile
 from docassemble.webapp.tasks.app import celery_app
 from docassemble.webapp.translations import setup_translation
+from docassemble.webapp.utils.csrf import action_confirmed, confirm_action_page
 from docassemble.webapp.utils.filenames import secure_filename
 from docassemble.webapp.utils.logger import logmessage
 from docassemble.webapp.utils.helpers import (
@@ -81,6 +82,10 @@ def update_package():
     limitation = request.args.get('limitation', '')
     branch = None
     if action is not None and target is not None:
+        if not action_confirmed():
+            if action == 'uninstall':
+                return confirm_action_page(word("Do you want to uninstall the package %s?") % (target, ))
+            return confirm_action_page(word("Do you want to update the package %s?") % (target, ))
         package_list, package_auth = get_package_info()  # pylint: disable=unused-variable
         the_package = None
         for package in package_list:

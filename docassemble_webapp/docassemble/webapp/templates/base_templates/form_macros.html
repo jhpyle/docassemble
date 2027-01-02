@@ -133,3 +133,7 @@
 {% macro myrender_hidden_field(field, value="") -%}
     <input type="hidden" name="{{ field.id }}" id="{{ field.id }}" value="{{value}}">
 {%- endmacro %}
+{# A button that looks like a link but sends a POST request with a CSRF token. The caller provides the label. #}
+{% macro post_button(url, button_class, form_class='d-inline') -%}
+<form action="{{ url }}" method="POST" class="{{ form_class }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="{{ button_class }}"{{ kwargs|xmlattr }}>{{ caller() }}</button></form>
+{%- endmacro %}

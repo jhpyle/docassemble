@@ -1,5 +1,5 @@
 {%- extends 'base_templates/page_base_half_pgfiles.html' %}
-{%- from "base_templates/form_macros.html" import render_addon_field, render_field, render_submit_field, myrender_hidden_field, render_file_field with context %}
+{%- from "base_templates/form_macros.html" import render_addon_field, render_field, render_submit_field, myrender_hidden_field, render_file_field, post_button with context %}
 {%- block top %}
 {%- endblock %}
 {%- block content %}
@@ -27,12 +27,12 @@
           <div class="mt-3">
             {%- if use_gd and own_playground %}
             <div class="daonright">
-              <a tabindex="15" title="{{ word('Sync with Google Drive') }}" class="btn {{ config['BUTTON_STYLE'] }}success mb-2" href="{{ url_for('develop.sync_with_google_drive', project=current_project, next=url_for('develop.playground_files', project=current_project, section=section)) }}"><i class="fa-brands fa-google-drive"></i>&nbsp;{{ word('Sync') }}</a>
+              {% call post_button(url_for('develop.sync_with_google_drive', project=current_project, next=url_for('develop.playground_files', project=current_project, section=section)), 'btn ' + config['BUTTON_STYLE'] + 'success mb-2', tabindex='15', title=word('Sync with Google Drive')) %}<i class="fa-brands fa-google-drive"></i>&nbsp;{{ word('Sync') }}{% endcall %}
             </div>
             {%- endif %}
             {%- if use_od and own_playground %}
             <div class="daonright">
-              <a tabindex="15" title="{{ word('Sync with OneDrive') }}" class="btn {{ config['BUTTON_STYLE'] }}success mb-2" href="{{ url_for('develop.sync_with_onedrive', project=current_project, next=url_for('develop.playground_files', project=current_project, section=section)) }}"><i class="fa-brands fa-windows"></i>&nbsp;{{ word('Sync') }}</a>
+              {% call post_button(url_for('develop.sync_with_onedrive', project=current_project, next=url_for('develop.playground_files', project=current_project, section=section)), 'btn ' + config['BUTTON_STYLE'] + 'success mb-2', tabindex='15', title=word('Sync with OneDrive')) %}<i class="fa-brands fa-windows"></i>&nbsp;{{ word('Sync') }}{% endcall %}
             </div>
             {%- endif %}
             <h3>{{ list_header }}</h3>
@@ -49,7 +49,7 @@
             {%- for file in files %}
               <tr>
                 <td><a tabindex="20" target="_blank" href="{{ url_for('develop.playground_' + section, userid=userid, filename=file, current_project=current_project) }}">{{ file }}</a></td>
-                <td style="text-align: right; white-space: nowrap">{% if file in editable_file_listing %}<a tabindex="20" class="btn {{ config['BUTTON_STYLE'] }}success btn-sm mb-1" href="{{ url_for('develop.playground_files', section=section, file=file, project=current_project) }}">{{ word('Edit') }}</a> {% endif %}{% if file in trainable_files %}<a tabindex="20" class="btn {{ config['BUTTON_STYLE'] }}success btn-sm mb-1" href="{{ url_for('ml.train', package=playground_package, file=trainable_files[file]) }}">{{ word('Train') }}</a> {% endif %}{% if file in convertible_files %}<a tabindex="20" class="btn {{ config['BUTTON_STYLE'] }}info btn-sm mb-1" href="{{ url_for('develop.playground_files', section=section, convert=file, project=current_project) }}">{{ word('Convert to .md') }}</a> {% endif %}<a tabindex="20" class="btn {{ config['BUTTON_STYLE'] }}danger btn-sm mb-1" href="{{ url_for('develop.playground_files', section=section, delete=file, project=current_project) }}">{{ word('Delete') }}</a></td>
+                <td style="text-align: right; white-space: nowrap">{% if file in editable_file_listing %}<a tabindex="20" class="btn {{ config['BUTTON_STYLE'] }}success btn-sm mb-1" href="{{ url_for('develop.playground_files', section=section, file=file, project=current_project) }}">{{ word('Edit') }}</a> {% endif %}{% if file in trainable_files %}<a tabindex="20" class="btn {{ config['BUTTON_STYLE'] }}success btn-sm mb-1" href="{{ url_for('ml.train', package=playground_package, file=trainable_files[file]) }}">{{ word('Train') }}</a> {% endif %}{% if file in convertible_files %}{% call post_button(url_for('develop.playground_files', section=section, convert=file, project=current_project), 'btn ' + config['BUTTON_STYLE'] + 'info btn-sm mb-1', tabindex='20') %}{{ word('Convert to .md') }}{% endcall %} {% endif %}{% call post_button(url_for('develop.playground_files', section=section, delete=file, project=current_project), 'btn ' + config['BUTTON_STYLE'] + 'danger btn-sm mb-1', tabindex='20') %}{{ word('Delete') }}{% endcall %}</td>
               </tr>
             {% endfor %}
             </tbody>
@@ -113,9 +113,12 @@
               {{ myrender_hidden_field(formtwo.file_content, value="") }}
               <div class="form-actions mt-2 ml-1">
                 {{ render_submit_field(formtwo.submit, tabindex=600, class="ms-1 btn " + config['BUTTON_STYLE'] + "primary " + config['BUTTON_CLASS'], data={'disable-button': 0}) }}
-                {% if is_new == 'False' %}<a tabindex="605" class="btn {{ config['BUTTON_STYLE'] }}info {{ config['BUTTON_CLASS'] }}" href="{{ url_for('develop.playground_' + section, userid=userid, filename=current_file, current_project=current_project, attach='1') }}" data-disable-button="0">{{ word("Download") }}</a> <a tabindex="610" class="btn {{ config['BUTTON_STYLE'] }}danger {{ config['BUTTON_CLASS'] }}" href="{{ url_for('develop.playground_files', section=section, delete=current_file, project=current_project) }}" data-disable-button="0">{{ word('Delete') }}</a>{% endif %}
+                {% if is_new == 'False' %}<a tabindex="605" class="btn {{ config['BUTTON_STYLE'] }}info {{ config['BUTTON_CLASS'] }}" href="{{ url_for('develop.playground_' + section, userid=userid, filename=current_file, current_project=current_project, attach='1') }}" data-disable-button="0">{{ word("Download") }}</a> <button type="submit" form="dadeletefileform" tabindex="610" class="btn {{ config['BUTTON_STYLE'] }}danger {{ config['BUTTON_CLASS'] }}" data-disable-button="0">{{ word('Delete') }}</button>{% endif %}
               </div>
             </form>
+            {%- if is_new == 'False' %}
+            <form action="{{ url_for('develop.playground_files', section=section, delete=current_file, project=current_project) }}" method="POST" id="dadeletefileform"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"></form>
+            {%- endif %}
             {%- if after_text %}
             <p>{{ after_text }}</p>
             {%- endif %}

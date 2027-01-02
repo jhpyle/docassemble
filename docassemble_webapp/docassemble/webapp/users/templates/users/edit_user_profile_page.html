@@ -1,6 +1,6 @@
 {% extends 'base_templates/page_base_half.html' %}
 {% block content %}
-{% from "base_templates/form_macros.html" import render_field, render_select_field, render_submit_field, render_checkbox_field, render_multiselect_field %}
+{% from "base_templates/form_macros.html" import render_field, render_select_field, render_submit_field, render_checkbox_field, render_multiselect_field, post_button %}
 <h1>{{ word('Edit User Profile') }}</h1>
 
 {%- if form.uses_mfa.data or ((not is_self) and form.confirmed_at.data is not none) or ((not is_self) and config['ENABLE_DELETE_ACCOUNT'] and can_delete) %}
@@ -10,14 +10,14 @@
             <button class="btn {{ config['BUTTON_STYLE'] }}secondary dropdown-toggle" type="button" id="dropdownMenuButton" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false"><i class="fa-solid fa-cogs"></i> {{ word('Other settings') }}</button>
             <div class="dropdown-menu dropdown-menu-right" aria-labelledby="dropdownMenuButton">
 {%- if form.uses_mfa.data %}
-                <a class="dropdown-item" href="?disable_mfa=1">{{ word('Disable two-factor authentication') }}</a>
+                {% call post_button('?disable_mfa=1', 'dropdown-item', form_class='') %}{{ word('Disable two-factor authentication') }}{% endcall %}
 {%- endif %}
 {%- if (not is_self) and form.confirmed_at.data is not none %}
-                <a class="dropdown-item" href="?reset_email_confirmation=1">{{ word('Reset e-mail confirmation') }}</a>
+                {% call post_button('?reset_email_confirmation=1', 'dropdown-item', form_class='') %}{{ word('Reset e-mail confirmation') }}{% endcall %}
 {%- endif %}
 {%- if (not is_self) and config['ENABLE_DELETE_ACCOUNT'] and can_delete %}
-                <a class="dropdown-item dadeleteaccount" href="?delete_account=1">{{ word('Delete account but keep shared sessions') }}</a>
-                <a class="dropdown-item dadeleteaccount" href="?delete_account_complete=1">{{ word('Delete account and shared sessions') }}</a>
+                {% call post_button('?delete_account=1', 'dropdown-item dadeleteaccount', form_class='') %}{{ word('Delete account but keep shared sessions') }}{% endcall %}
+                {% call post_button('?delete_account_complete=1', 'dropdown-item dadeleteaccount', form_class='') %}{{ word('Delete account and shared sessions') }}{% endcall %}
 {%- endif %}
             </div>
         </div>

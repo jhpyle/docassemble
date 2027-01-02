@@ -14,7 +14,7 @@ def devel_login():
         credentials = storage.get()
         if not credentials or credentials.invalid:
             state_string = random_string(16)
-            session['github_next'] = json.dumps({'state': state_string, 'path': 'update_package', 'arguments': request.args})
+            session['github_next'] = json.dumps({'state': state_string, 'path': 'packages.update_package', 'arguments': request.args})
             flow = get_github_flow()
             uri = flow.step1_get_authorize_url(state=state_string)
             return redirect(uri)

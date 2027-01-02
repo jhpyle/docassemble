@@ -1,0 +1,18 @@
+{% extends 'base_templates/page_base_half.html' %}
+
+{% block content %}
+<h1>{{ word('Please confirm') }}</h1>
+
+<p>{{ description }}</p>
+
+<p>{{ word('If you did not expect to see this page, press Cancel.') }}</p>
+
+{# An empty action submits to the current URL. If the method is POST, the query string is retained. #}
+<form action="" method="{{ method }}">
+  {%- for name, value in hidden_fields %}
+  <input type="hidden" name="{{ name }}" value="{{ value }}">
+  {%- endfor %}
+  <button type="submit" class="btn {{ config['BUTTON_STYLE'] }}primary {{ config['BUTTON_CLASS'] }}">{{ word('Continue') }}</button>
+  <a class="btn {{ config['BUTTON_STYLE'] }}secondary {{ config['BUTTON_CLASS'] }}" href="{{ url_for('admin.interview_list') }}">{{ word('Cancel') }}</a>
+</form>
+{% endblock %}
